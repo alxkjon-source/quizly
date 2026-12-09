@@ -1,0 +1,13 @@
+{
+  "name": "quizly",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Quizly — live bilingual quiz (English + Malayalam). Frontend on Netlify, backend on Netlify Functions + Netlify Blobs.",
+  "scripts": {
+    "dev": "netlify dev"
+  },
+  "dependencies": {
+    "@netlify/blobs": "^8.1.0"
+  }
+}

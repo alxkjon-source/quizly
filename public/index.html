@@ -1,0 +1,847 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Quizly</title>
+<meta name="claude:search" content="Quizly is a live bilingual quiz room in English and Malayalam. A quiz master signs in with an ID and password, picks Bible books, chapter portions, lessons, level and age group, then starts a quiz that up to 100 participants join by typing their name. Each participant gets the questions in their own shuffled order, and the quiz master watches a live leaderboard. Like a church or Sunday-school Bible quiz, or a Kahoot-style game.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@700;900&family=Exo+2:wght@500;600;700&family=Baloo+Chettan+2:wght@600;800&family=Noto+Sans+Malayalam:wght@400;600&family=Noto+Sans:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: warm quiz-night host for a parish hall or classroom; bilingual by default
+   IDEA: a Kerala kasavu mundu: white cloth, gold border, banana-leaf green
+   PICTURE: the live question card, or the leaderboard on the quiz master's screen
+   COLOUR and TYPE: white, leaf green #0b5d3b, kasavu gold #d4a017; Baloo Chettan 2 + Noto Sans / Noto Sans Malayalam
+   LAYOUT: green header band, one 820px column, stacks on phones */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0a1a12);--ink:light-dark(#14211a,#eef3ef);--mute:light-dark(#56655c,#a9b8ae);--leaf:light-dark(#0b5d3b,#0e4a30);--hi:light-dark(#0b5d3b,#e7b928);--gold:#d4a017;--card:light-dark(#fff,#11261b);--line:light-dark(#e3e8e4,#24402f);--ok:light-dark(#0f7a46,#3fcf86);--okbg:light-dark(#e2f5ea,#123d27);--bad:light-dark(#c62f2f,#ff7b7b);--badbg:light-dark(#fde6e6,#3d1717)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Noto Sans","Noto Sans Malayalam",system-ui,sans-serif;overflow-x:clip}
+body.big{font-size:19px}
+h1,h2,h3,.big-n{font-family:"Baloo Chettan 2","Noto Sans Malayalam",sans-serif;line-height:1.1;margin:0;text-wrap:balance}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;min-height:44px;border-radius:10px;border:2px solid transparent;padding:8px 16px;font-weight:600}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.btn{background:var(--leaf);color:#fff}.btn.gold{background:var(--gold);color:#1a1300}.btn.ghost{background:transparent;border-color:var(--line);color:var(--ink)}.btn.red{background:var(--bad);color:#fff}
+button:disabled{opacity:.4;cursor:not-allowed}
+.wrap{max-width:820px;margin:0 auto;padding:0 max(4vw,16px)}
+.small{font-size:14px;color:var(--mute)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{background:var(--leaf);color:#fff;border-bottom:6px solid var(--gold);box-shadow:inset 0 -10px 0 -6px #f3d56b}
+header .wrap{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;justify-content:space-between;padding-block:16px}
+header h1{font-size:clamp(30px,6vw,42px);color:#fff}header h1 span{color:var(--gold)}
+.hr{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.seg{display:flex;flex-wrap:wrap;gap:4px;background:rgba(0,0,0,.22);padding:4px;border-radius:12px}
+.seg button{background:transparent;color:#fff;padding:6px 12px;min-height:40px;font-size:15px}
+.seg button[aria-pressed=true]{background:var(--gold);color:#1a1300}
+.who{display:flex;gap:8px;align-items:center;font-size:15px}.who button{background:rgba(255,255,255,.14);color:#fff;min-height:40px;padding:6px 12px}
+</style>
+<header><div class="wrap">
+  <h1>Quiz<span>ly</span></h1>
+  <div class="hr"><div class="seg" id="langSeg" role="group" aria-label="Language / ഭാഷ"></div><div class="who" id="who"></div></div>
+</div></header>
+
+<style>
+main{padding-block:24px 56px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:clamp(18px,4vw,32px);box-shadow:0 10px 30px -18px rgba(0,0,0,.35);margin-bottom:18px}
+.duo{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+@media(max-width:640px){.duo{grid-template-columns:minmax(0,1fr)}}
+.duo .card{margin:0;display:flex;flex-direction:column;gap:12px}
+.field{margin-bottom:20px}.field>label,.field>.lab{display:block;font-weight:600;margin-bottom:8px}
+input[type=text],input[type=password],input[type=number],select,textarea{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);font-size:16px;min-height:44px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chips button{background:transparent;border-color:var(--line);color:var(--ink);font-weight:600;padding:6px 12px}
+.chips button[aria-pressed=true]{background:var(--leaf);border-color:var(--leaf);color:#fff}
+.chips small{font-weight:400;opacity:.8}
+.row2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px}
+.tabs button{background:transparent;border-color:var(--line);color:var(--ink)}.tabs button[aria-pressed=true]{border-color:var(--leaf);background:var(--okbg)}
+.msg{min-height:24px;font-weight:600;color:var(--ok)}.msg.err{color:var(--bad)}
+.pill{display:inline-block;padding:2px 10px;border-radius:999px;background:var(--okbg);color:var(--ok);font-size:13px;font-weight:600}
+.pill.live{background:var(--bad);color:#fff}
+.mini{max-width:560px;margin-left:auto;padding:14px 16px;border-color:var(--gold)}
+.mh{display:flex;justify-content:space-between;align-items:center;margin-bottom:4px}.mh .x{background:transparent;color:var(--mute);min-height:36px;padding:4px 10px}
+.mrow{display:flex;flex-wrap:wrap;gap:8px}.mrow input{flex:1 1 160px;width:auto}.mrow .btn{flex:none}
+.join{max-width:620px;margin-inline:auto;text-align:start}
+.info h2{font-size:clamp(26px,5vw,40px);color:var(--hi)}.info p{margin:6px 0 0;font-weight:600}.info.big h2{font-size:clamp(32px,7vw,52px)}
+.cd.final{font-size:clamp(72px,18vw,140px);color:var(--bad);line-height:1}
+.rs{margin:14px auto 0;max-width:460px;text-align:start}.rs summary{justify-content:center}
+.cd{font-family:"Baloo Chettan 2",sans-serif;font-size:clamp(24px,5vw,34px);margin:14px 0 0;color:var(--ink)}
+.foot{display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;align-items:center;margin-top:18px}
+.foot .l{display:flex;gap:8px;flex-wrap:wrap}
+</style>
+<main class="wrap" id="app" aria-live="polite" style="min-height:60vh"><div class="card"><p>Loading… · ലോഡ് ചെയ്യുന്നു…</p></div></main>
+
+<style>
+.top{display:flex;flex-wrap:wrap;gap:8px 18px;justify-content:space-between;align-items:center;margin-bottom:14px;font-weight:600}
+.top .pts{color:var(--hi)}
+.bar{height:10px;border-radius:6px;background:var(--line);overflow:hidden;margin-bottom:8px}
+.bar i{display:block;height:100%;background:var(--leaf);transition:width .3s}
+.bar.time i{background:var(--gold);transition:width 1s linear}.bar.time.low i{background:var(--bad)}
+.qtext{font-size:clamp(22px,4vw,30px);margin:18px 0}
+.qtext .s,.opt .s{display:block;font-family:"Noto Sans Malayalam",sans-serif;font-weight:400;color:var(--mute);font-size:.72em;margin-top:6px;line-height:1.45}
+.opts{display:grid;gap:10px;grid-template-columns:repeat(2,minmax(0,1fr))}
+@media(max-width:600px){.opts{grid-template-columns:minmax(0,1fr)}}
+.opt{display:flex;gap:12px;align-items:flex-start;text-align:start;background:var(--card);border-color:var(--line);color:var(--ink);padding:12px 14px;min-height:60px;transition:transform .12s}
+.opt:hover:not(:disabled){border-color:var(--leaf);transform:translateY(-2px)}
+.opt b{flex:none;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:var(--okbg);color:var(--ok);font-size:14px}
+.opt.ok{background:var(--okbg);border-color:var(--ok);opacity:1}.opt.ok b{background:var(--ok);color:#fff}
+.opt.bad{background:var(--badbg);border-color:var(--bad);opacity:1}.opt.bad b{background:var(--bad);color:#fff}
+.opt.gone{visibility:hidden}
+.fb{margin-top:16px;padding:12px 16px;border-radius:12px;font-weight:600}.fb.ok{background:var(--okbg);color:var(--ok)}.fb.bad{background:var(--badbg);color:var(--bad)}
+.score{font-size:clamp(56px,14vw,96px);color:var(--hi);font-family:"Baloo Chettan 2",sans-serif;line-height:1;text-align:center}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin:18px 0;text-align:center}
+.stats div{border:1px solid var(--line);border-radius:12px;padding:10px}.stats strong{display:block;font-size:24px}
+table{width:100%;border-collapse:collapse}th,td{padding:8px 6px;border-bottom:1px solid var(--line);text-align:start}td.n,th.n{text-align:end;white-space:nowrap}
+tr.me td{background:var(--okbg);font-weight:600}
+.rev{list-style:none;padding:0;margin:16px 0 0}.rev li{border-top:1px solid var(--line);padding:10px 0}.rev .y{color:var(--bad)}.rev .c{color:var(--ok)}
+.mine{list-style:none;padding:0;margin:0}.mine li{display:flex;gap:10px;justify-content:space-between;align-items:center;border-top:1px solid var(--line);padding:10px 0}
+.orow{border:1px solid var(--line);border-radius:12px;padding:10px;margin-bottom:10px}
+.orow label{display:flex;gap:8px;align-items:center;font-size:14px;margin-bottom:6px;font-weight:600}
+.orow input[type=radio]{width:20px;height:20px;accent-color:var(--leaf)}
+details{margin-top:18px}summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}
+@media(max-width:600px){table{font-size:14px}}
+</style>
+
+<style>
+footer{background:var(--leaf);color:#fff;border-top:6px solid var(--gold);text-align:center;padding:22px 16px;font-size:14px}
+footer .brand{font-family:"Baloo Chettan 2",sans-serif;font-size:24px;line-height:1}footer .brand span{color:var(--gold)}
+footer p{margin:6px 0 0;opacity:.9}
+</style>
+<footer><div class="brand">Quiz<span>ly</span></div><p>© 2026 Asquare Studio · All rights reserved</p><p>Creator: Alex K John</p></footer>
+
+<style>
+/* FUTURE SKIN — night-time holographic quiz arena: deep emerald glass, mint light, kasavu gold */
+:root,:root[data-theme=light],:root[data-theme=dark]{color-scheme:dark;--bg:#030d0a;--ink:#e8fff5;--mute:#8fb8a8;--leaf:#13b779;--hi:#3dffb0;--gold:#f5c542;--card:rgba(8,34,25,.62);--line:rgba(61,255,176,.17);--ok:#3dffb0;--okbg:rgba(61,255,176,.12);--bad:#ff5d73;--badbg:rgba(255,93,115,.13);--glow:0 0 24px rgba(61,255,176,.35)}
+body{background:var(--bg);font-family:"Exo 2","Noto Sans","Noto Sans Malayalam",system-ui,sans-serif;position:relative}
+body::before{content:"";position:fixed;inset:0;z-index:-2;background:
+ radial-gradient(60vmax 50vmax at 8% -10%,rgba(61,255,176,.20),transparent 60%),
+ radial-gradient(50vmax 45vmax at 100% 105%,rgba(245,197,66,.16),transparent 60%),
+ radial-gradient(40vmax 30vmax at 90% 10%,rgba(0,200,255,.10),transparent 60%),#030d0a}
+body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;opacity:.35;
+ background-image:linear-gradient(rgba(61,255,176,.07) 1px,transparent 1px),linear-gradient(90deg,rgba(61,255,176,.07) 1px,transparent 1px);background-size:48px 48px;
+ mask-image:radial-gradient(ellipse at 50% 30%,#000 30%,transparent 80%);-webkit-mask-image:radial-gradient(ellipse at 50% 30%,#000 30%,transparent 80%);animation:drift 40s linear infinite}
+@keyframes drift{to{background-position:48px 48px,48px 48px}}
+h1,h2,h3,.big-n{font-family:"Exo 2","Baloo Chettan 2","Noto Sans Malayalam",sans-serif;font-weight:700;letter-spacing:.2px}
+header{position:sticky;top:0;z-index:20;background:rgba(3,16,12,.72);backdrop-filter:blur(16px) saturate(140%);-webkit-backdrop-filter:blur(16px) saturate(140%);border-bottom:1px solid var(--line);box-shadow:0 1px 0 rgba(245,197,66,.35),0 10px 40px -20px #000}
+header h1{font-family:"Orbitron","Exo 2",sans-serif;font-weight:900;letter-spacing:2px;background:linear-gradient(90deg,#3dffb0,#9dffd9 45%,#f5c542);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 0 14px rgba(61,255,176,.45))}
+header h1 span{color:transparent}
+.seg{background:rgba(255,255,255,.05);border:1px solid var(--line)}
+.seg button{color:var(--ink)}.seg button[aria-pressed=true]{background:linear-gradient(135deg,#3dffb0,#13b779);color:#022015;box-shadow:var(--glow)}
+.who{color:var(--ink)}.who button{background:rgba(255,255,255,.06);border:1px solid var(--line);color:var(--ink)}
+.who button:hover{border-color:var(--hi);box-shadow:var(--glow)}
+.card{background:linear-gradient(180deg,rgba(255,255,255,.045),rgba(255,255,255,0) 40%),var(--card);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid var(--line);border-radius:22px;box-shadow:inset 0 1px 0 rgba(255,255,255,.06),0 30px 60px -35px #000;position:relative}
+.card::before{content:"";position:absolute;left:24px;right:24px;top:-1px;height:1px;background:linear-gradient(90deg,transparent,rgba(61,255,176,.7),rgba(245,197,66,.6),transparent)}
+.mini{border-color:rgba(245,197,66,.45)}
+.btn{background:linear-gradient(135deg,#3dffb0,#13b779);color:#022015;box-shadow:0 0 0 1px rgba(61,255,176,.4),0 8px 24px -10px rgba(61,255,176,.6);transition:transform .15s,box-shadow .15s}
+.btn:hover:not(:disabled){transform:translateY(-1px);box-shadow:0 0 0 1px rgba(61,255,176,.6),0 0 28px rgba(61,255,176,.45)}
+.btn.gold{background:linear-gradient(135deg,#ffe08a,#f5c542 50%,#d99a12);color:#1d1400;box-shadow:0 0 0 1px rgba(245,197,66,.5),0 8px 26px -10px rgba(245,197,66,.7)}
+.btn.gold:hover:not(:disabled){box-shadow:0 0 0 1px rgba(245,197,66,.7),0 0 30px rgba(245,197,66,.5)}
+.btn.ghost{background:rgba(255,255,255,.04);border:1px solid var(--line);color:var(--ink);box-shadow:none}
+.btn.ghost:hover:not(:disabled){border-color:var(--hi);box-shadow:var(--glow)}
+.btn.red{background:linear-gradient(135deg,#ff8a9a,#ff3d5a);color:#2a0008;box-shadow:0 0 24px rgba(255,61,90,.35)}
+.chips button{background:rgba(255,255,255,.03);border:1px solid var(--line);color:var(--ink)}
+.chips button:hover{border-color:rgba(61,255,176,.5)}
+.chips button[aria-pressed=true]{background:linear-gradient(135deg,rgba(61,255,176,.95),rgba(19,183,121,.95));border-color:transparent;color:#022015;box-shadow:var(--glow)}
+.tabs button{background:rgba(255,255,255,.03);border:1px solid var(--line);color:var(--ink)}
+.tabs button[aria-pressed=true]{background:rgba(61,255,176,.14);border-color:var(--hi);box-shadow:var(--glow)}
+input[type=text],input[type=password],input[type=number],input[type=date],input[type=time],select,textarea{background:rgba(0,0,0,.35);border:1px solid var(--line);color:var(--ink);border-radius:12px;color-scheme:dark;padding:10px 12px;min-height:44px;font-size:16px}
+input:focus,select:focus,textarea:focus{outline:none;border-color:var(--hi);box-shadow:0 0 0 3px rgba(61,255,176,.18),var(--glow)}
+button:focus-visible{outline:2px solid var(--hi);outline-offset:3px}
+.pill{background:rgba(61,255,176,.12);color:var(--hi);border:1px solid rgba(61,255,176,.35)}
+.pill.live{background:#ff3d5a;color:#fff;border:0;box-shadow:0 0 18px rgba(255,61,90,.6);animation:blink 1.6s ease-in-out infinite}
+@keyframes blink{50%{box-shadow:0 0 4px rgba(255,61,90,.2)}}
+.bar{background:rgba(255,255,255,.07);height:8px}
+.bar i{background:linear-gradient(90deg,#13b779,#3dffb0);box-shadow:0 0 12px rgba(61,255,176,.7)}
+.bar.time i{background:linear-gradient(90deg,#f5c542,#ffe08a);box-shadow:0 0 12px rgba(245,197,66,.7)}
+.bar.time.low i{background:linear-gradient(90deg,#ff3d5a,#ff8a9a);box-shadow:0 0 12px rgba(255,61,90,.8)}
+.qtext{font-weight:700;line-height:1.2}
+.opt{background:rgba(255,255,255,.035);border:1px solid var(--line);color:var(--ink);border-radius:16px;font-weight:600}
+.opt:hover:not(:disabled){border-color:var(--hi);box-shadow:var(--glow);transform:translateY(-2px)}
+.opt b{background:transparent;color:var(--hi);border:1px solid rgba(61,255,176,.55);border-radius:10px;transform:rotate(45deg);width:28px;height:28px}
+.opt.ok{background:rgba(61,255,176,.14);border-color:var(--hi);box-shadow:0 0 26px rgba(61,255,176,.35)}.opt.ok b{background:var(--hi);color:#022015}
+.opt.bad{background:rgba(255,93,115,.14);border-color:var(--bad);box-shadow:0 0 26px rgba(255,93,115,.3)}.opt.bad b{background:var(--bad);color:#2a0008;border-color:var(--bad)}
+.opt b{font-size:0}.opt b::after{content:attr(data-k);font-size:13px;transform:rotate(-45deg);display:block}
+.rev .s,.mine .s{display:block;font-family:"Noto Sans Malayalam",sans-serif;font-weight:400;color:var(--mute);font-size:.9em}
+.confirm{margin-top:16px;padding:12px 16px;border-radius:14px;border:1px solid var(--gold);background:rgba(245,197,66,.1);display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;font-weight:600}
+.confirm .l{display:flex;gap:8px}
+.thumb{margin-top:16px;padding:14px 18px;border-radius:16px;display:flex;gap:14px;align-items:center;font-size:20px;font-weight:700}
+.thumb .ic{font-size:56px;line-height:1;animation:pop .5s cubic-bezier(.2,1.6,.4,1) both}
+.thumb.up{background:rgba(61,255,176,.12);border:1px solid var(--hi);color:var(--hi);box-shadow:0 0 30px rgba(61,255,176,.25)}
+.thumb.down{background:rgba(255,93,115,.12);border:1px solid var(--bad);color:var(--bad);box-shadow:0 0 30px rgba(255,93,115,.2)}
+.thumb.wait{border:1px dashed var(--line);color:var(--mute)}.thumb.wait .ic{font-size:30px;animation:none}
+@keyframes pop{from{transform:scale(.2) rotate(-20deg);opacity:0}}
+.netbar{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:50;background:#3d1717;color:#ffd0d6;border:1px solid var(--bad);padding:8px 14px;border-radius:12px;font-weight:600}
+.opt.sel{background:rgba(245,197,66,.14);border-color:var(--gold);box-shadow:0 0 22px rgba(245,197,66,.3)}.opt.sel b{background:var(--gold);color:#1d1400;border-color:var(--gold)}
+.fb{border:1px solid currentColor;background:rgba(0,0,0,.25)}
+.score{font-family:"Orbitron","Exo 2",sans-serif;font-weight:900;background:linear-gradient(90deg,#3dffb0,#f5c542);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 0 18px rgba(61,255,176,.4))}
+.stats div{background:rgba(255,255,255,.03);border:1px solid var(--line);border-radius:14px}
+.stats strong{font-family:"Orbitron","Exo 2",sans-serif;font-size:20px;color:var(--hi)}
+.info h2{background:linear-gradient(90deg,#e8fff5,#3dffb0);-webkit-background-clip:text;background-clip:text;color:transparent}
+.cd{font-family:"Orbitron","Exo 2",sans-serif;font-weight:700;color:var(--hi);text-shadow:0 0 18px rgba(61,255,176,.6);letter-spacing:2px}
+.cd.final{font-weight:900;color:#fff;text-shadow:0 0 30px #ff3d5a,0 0 60px rgba(255,61,90,.6);animation:pulse 1s ease-in-out infinite}
+@keyframes pulse{0%{transform:scale(1.18);opacity:.6}40%{transform:scale(1);opacity:1}}
+table th{color:var(--mute);font-weight:600;font-size:13px;border-bottom:1px solid var(--line)}
+table td{border-bottom:1px solid rgba(61,255,176,.08)}
+tbody tr:hover td{background:rgba(61,255,176,.05)}
+tbody tr:nth-child(1) td:first-child{color:#f5c542;text-shadow:0 0 10px rgba(245,197,66,.8);font-weight:800}
+tbody tr:nth-child(2) td:first-child{color:#d9e4ea;text-shadow:0 0 10px rgba(217,228,234,.6);font-weight:800}
+tbody tr:nth-child(3) td:first-child{color:#e39a5b;text-shadow:0 0 10px rgba(227,154,91,.6);font-weight:800}
+tr.me td{background:rgba(61,255,176,.13)!important}
+.mine li,.rev li{border-top:1px solid rgba(61,255,176,.1)}
+.orow{background:rgba(0,0,0,.18);border:1px solid var(--line)}
+code{background:rgba(0,0,0,.35);padding:2px 6px;border-radius:6px;color:#9dffd9}
+main.wrap{padding-block:clamp(22px,4vw,40px) 64px}
+footer{background:rgba(3,16,12,.75);backdrop-filter:blur(12px);border-top:1px solid var(--line);box-shadow:0 -1px 0 rgba(245,197,66,.35)}
+footer .brand{font-family:"Orbitron",sans-serif;font-weight:900;letter-spacing:2px;background:linear-gradient(90deg,#3dffb0,#f5c542);-webkit-background-clip:text;background-clip:text;color:transparent}
+footer .brand span{color:transparent}
+footer p{color:var(--mute)}
+main>.card,#mv>.card,#mv>details,#mv>form{animation:rise .45s cubic-bezier(.2,.8,.2,1) both}
+@keyframes rise{from{opacity:0;transform:translateY(10px)}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+<script>
+{
+const T={
+en:{verse:'Verse',bibleSrc:'Bible questions follow the Malayalam സത്യവേദപുസ്തകം and the English NIV (New International Version).',confirmQ:'Is this your final answer?',confirm:'Confirm',change:'Change',checking:'Checking…',thumbUp:'Correct!',thumbDown:'Wrong answer',publish:'Approve & publish results',pubDone:'Results published to participants',awaitApp:'The quiz has ended. Results will be shown after the quiz master approves them.',unpub:'Hide results',notPub:'Results not published yet. Only quiz masters can see this leaderboard.',saved1:'Answer locked',subm:'Your answers are submitted. Scores and correct answers appear when the quiz master ends the quiz.',answeredN:'Answered',srcL:'Question source',srcAll:'All questions',srcBank:'My question bank only (recommended for competitions)',srcNote:'Built-in questions are part of the app’s code, so a determined participant could look up their answers. Use your own question bank for prize competitions.',locked:'Too many wrong attempts. Try again in',ownerOnly:'Only the app owner can create or change the superadmin and quiz master accounts.',keepOpen:'Keep this screen open during the quiz: it marks the answers and updates the leaderboard.',noCrypto:'This browser cannot hash passwords securely. Please use an up-to-date browser.',tcol:'Time',ttotal:'Total time',tavg:'Avg / question',took:'Time taken',custom_s:'Custom (seconds)',changeT:'Change start time',updT:'Update time',timeUpd:'Start time updated.',plus:'+',minus:'−',tieNote:'Equal scores are ranked by less total answering time.',schedule:'Schedule auto-start',startNow:'Start now',cancelS:'Cancel',scheduledFor:'Scheduled · starts automatically',needTime:'Choose a start date and time in the future, or use a quick option.',quick:'Quick start time',inMin:'In',min:'min',startedAuto:'The quiz has started!',qname:'Quiz name',venue:'Venue',date:'Date',stime:'Start time',announce:'Announce quiz',announced:'Announced to participants',needName:'Enter a quiz name.',startsIn:'Starts in',soon:'Starting soon',details:'Quiz details',namePh:'e.g. Christmas Bible Quiz 2026',venuePh:'e.g. St. Mary’s Parish Hall',sa:'Superadmin',loginBtn:'Login',signHint:'Superadmin or quiz master: sign in with your ID and password.',setupSA:'First time setup: create the superadmin account. The superadmin then adds quiz masters.',createSA:'Create superadmin',mtabs:'👥 Quiz masters',addMaster:'Add a quiz master',newId:'Quiz master ID',remove:'Remove',reset:'Reset password',mAdded:'Quiz master added.',mExists:'That ID is already used.',mRemoved:'Quiz master removed.',mReset:'Password reset.',noMasters:'No quiz masters yet. Add one above.',editNote:'Each quiz master must also have edit access to this app (Share → can edit), from their own Claude account.',gone:'This quiz master account was removed.',created:'Added',who:'Who is joining?',part:'Participant',partHint:'Just type your name to join.',name:'Your name',join:'Join quiz',master:'Quiz master',masterHint:'Sign in with your quiz master ID and password.',uid:'User ID',pw:'Password',signin:'Sign in',create:'Create login',createHint:'No quiz master login exists yet. Choose an ID and password (at least 4 characters).',badpw:'Wrong ID or password.',noMaster:'Only people with edit access to this app can be quiz master.',logout:'Log out',hello:'Hello',waiting:'Waiting for the quiz master to start…',ended:'The quiz has ended.',finished:'You have finished! Waiting for the others…',rank:'Rank',board:'Leaderboard',nm:'Name',prog:'Progress',offline:'The live quiz needs you to be signed in to Claude with access to this app. You can still practise on your own.',practice:'Practise on my own',back:'Back',setup:'Set up the quiz',cat:'Topic',books:'Bible books',portion:'Portion (chapters)',from:'From chapter',to:'To chapter',portionHint:'Choose one book to pick a chapter portion.',lessons:'Lessons',all:'All',level:'Level',lv:['Any','Simple','Medium','Hard'],age:'Age group',ag:{a:'Everyone',k:'Kids',y:'Youth',s:'Seniors'},num:'Questions',time:'Time per question',off:'Off',sec:'s',match:'questions match',start:'Start quiz',startLive:'Start live quiz',endLive:'End quiz',newQuiz:'Set up a new quiz',live:'Live',joined:'joined',done:'finished',inLobby:'waiting',bank:'➕ Add questions',edit:'Edit',cancel:'Cancel edit',editing:'Editing question',updatedQ:'Question updated.',bulk:'Paste many questions at once',bulkHint:'One question per line. Separate parts with | or paste columns from Excel / Google Sheets. Order: Question (English) | Question (Malayalam) | Option A | B | C | D | Correct (A–D) | Topic | Level (1–3) | Ages (k y s) | Book | Chapter | Lesson | Verse. Options can be “English / മലയാളം”. Empty parts use the topic, level and age chosen above.',bulkBtn:'Add these questions',bulkOk:'questions added.',bulkErr:'Lines skipped (need a question, four options and a correct letter):',enterBtn:'Enter questions',control:'Quiz control',none:'No questions match. Change the selection.',full:'This quiz is full (100 participants).',cap:'Up to 100 participants. Each one gets the questions in a different order.',q:'Question',of:'of',score:'Score',streak:'Streak',ff:'50:50',skip:'Skip',next:'Next',results:'See results',quit:'Quit',right:'Correct!',wrong:'Wrong.',timeup:'Time’s up!',ans:'Correct answer',yours:'Your answer',noans:'No answer',skipped:'Skipped',again:'Play again',correct:'Correct',bstreak:'Best streak',review:'Review answers',m1:'Excellent!',m2:'Well done!',m3:'Keep practising!',pts:'points',add:'Add a question',qen:'Question in English',qml:'Question in Malayalam',opt:'Option',mark:'correct answer',book:'Book',chap:'Chapter',lesson:'Lesson',save:'Save question',del:'Delete',saved:'Question saved for everyone.',need:'Fill the question and all four options in at least one language.',exp:'Export / import (JSON)',copy:'Copy',imp:'Import',impok:'Questions imported.',imperr:'That text is not valid quiz data.',copied:'Copied.',custom:'Added by quiz master',chpw:'Change ID or password',updated:'Login updated.',keys:'Tip: press 1–4 to choose, Enter to confirm.',nobank:'No questions added yet.',yourScore:'Your score',dupe:'Each person joins from their own signed-in Claude account.',started:'Started',players:'Participants'},
+ml:{verse:'വാക്യം',bibleSrc:'ബൈബിൾ ചോദ്യങ്ങൾ മലയാളം സത്യവേദപുസ്തകവും ഇംഗ്ലീഷ് NIV (New International Version) ബൈബിളും അടിസ്ഥാനമാക്കിയുള്ളതാണ്.',confirmQ:'ഇതാണോ നിങ്ങളുടെ അന്തിമ ഉത്തരം?',confirm:'സ്ഥിരീകരിക്കുക',change:'മാറ്റുക',checking:'പരിശോധിക്കുന്നു…',thumbUp:'ശരിയാണ്!',thumbDown:'തെറ്റായ ഉത്തരം',publish:'ഫലം അംഗീകരിച്ച് പ്രസിദ്ധീകരിക്കുക',pubDone:'ഫലം പങ്കാളികൾക്ക് പ്രസിദ്ധീകരിച്ചു',awaitApp:'ക്വിസ് അവസാനിച്ചു. ക്വിസ് മാസ്റ്റർ അംഗീകരിച്ച ശേഷം ഫലം കാണിക്കും.',unpub:'ഫലം മറയ്ക്കുക',notPub:'ഫലം ഇതുവരെ പ്രസിദ്ധീകരിച്ചിട്ടില്ല. ക്വിസ് മാസ്റ്റർമാർക്ക് മാത്രമേ ഈ പട്ടിക കാണാൻ കഴിയൂ.',saved1:'ഉത്തരം രേഖപ്പെടുത്തി',subm:'നിങ്ങളുടെ ഉത്തരങ്ങൾ സമർപ്പിച്ചു. ക്വിസ് മാസ്റ്റർ ക്വിസ് അവസാനിപ്പിക്കുമ്പോൾ സ്കോറും ശരിയുത്തരങ്ങളും കാണാം.',answeredN:'ഉത്തരം നൽകിയത്',srcL:'ചോദ്യങ്ങളുടെ ഉറവിടം',srcAll:'എല്ലാ ചോദ്യങ്ങളും',srcBank:'എന്റെ ചോദ്യശേഖരം മാത്രം (മത്സരങ്ങൾക്ക് നല്ലത്)',srcNote:'ആപ്പിലെ സ്വന്തം ചോദ്യങ്ങളുടെ ഉത്തരങ്ങൾ ആപ്പിന്റെ കോഡിൽ കാണാൻ സാധിക്കും. സമ്മാന മത്സരങ്ങൾക്ക് നിങ്ങളുടെ ചോദ്യശേഖരം ഉപയോഗിക്കുക.',locked:'ധാരാളം തെറ്റായ ശ്രമങ്ങൾ. വീണ്ടും ശ്രമിക്കാൻ',ownerOnly:'ആപ്പിന്റെ ഉടമയ്ക്ക് മാത്രമേ സൂപ്പർ അഡ്മിൻ, ക്വിസ് മാസ്റ്റർ അക്കൗണ്ടുകൾ സൃഷ്ടിക്കാനോ മാറ്റാനോ കഴിയൂ.',keepOpen:'ക്വിസ് നടക്കുമ്പോൾ ഈ സ്ക്രീൻ തുറന്നു വയ്ക്കുക: ഇതാണ് ഉത്തരങ്ങൾ പരിശോധിച്ച് സ്കോർ പട്ടിക പുതുക്കുന്നത്.',noCrypto:'ഈ ബ്രൗസറിൽ പാസ്‌വേഡ് സുരക്ഷിതമായി സൂക്ഷിക്കാൻ കഴിയില്ല. പുതിയ ബ്രൗസർ ഉപയോഗിക്കുക.',tcol:'സമയം',ttotal:'ആകെ സമയം',tavg:'ശരാശരി / ചോദ്യം',took:'എടുത്ത സമയം',custom_s:'ഇഷ്ടാനുസൃതം (സെക്കൻഡ്)',changeT:'ആരംഭ സമയം മാറ്റുക',updT:'സമയം പുതുക്കുക',timeUpd:'ആരംഭ സമയം പുതുക്കി.',plus:'+',minus:'−',tieNote:'സ്കോർ തുല്യമായാൽ കുറഞ്ഞ സമയം എടുത്തവർക്ക് മുൻഗണന.',schedule:'സ്വയം ആരംഭിക്കാൻ ഷെഡ്യൂൾ ചെയ്യുക',startNow:'ഇപ്പോൾ തുടങ്ങുക',cancelS:'റദ്ദാക്കുക',scheduledFor:'ഷെഡ്യൂൾ ചെയ്തു · സ്വയം ആരംഭിക്കും',needTime:'ഭാവിയിലെ ഒരു തീയതിയും സമയവും തിരഞ്ഞെടുക്കുക, അല്ലെങ്കിൽ ഒരു ദ്രുത ഓപ്ഷൻ ഉപയോഗിക്കുക.',quick:'ദ്രുത ആരംഭ സമയം',inMin:'',min:'മിനിറ്റിനുള്ളിൽ',startedAuto:'ക്വിസ് തുടങ്ങി!',qname:'ക്വിസിന്റെ പേര്',venue:'വേദി',date:'തീയതി',stime:'ആരംഭ സമയം',announce:'ക്വിസ് പ്രഖ്യാപിക്കുക',announced:'പങ്കാളികളെ അറിയിച്ചു',needName:'ക്വിസിന്റെ പേര് നൽകുക.',startsIn:'ആരംഭിക്കാൻ',soon:'ഉടൻ ആരംഭിക്കും',details:'ക്വിസ് വിവരങ്ങൾ',namePh:'ഉദാ: ക്രിസ്മസ് ബൈബിൾ ക്വിസ് 2026',venuePh:'ഉദാ: സെന്റ് മേരീസ് പാരിഷ് ഹാൾ',sa:'സൂപ്പർ അഡ്മിൻ',loginBtn:'ലോഗിൻ',signHint:'സൂപ്പർ അഡ്മിൻ അല്ലെങ്കിൽ ക്വിസ് മാസ്റ്റർ: ഐഡിയും പാസ്‌വേഡും ഉപയോഗിച്ച് സൈൻ ഇൻ ചെയ്യുക.',setupSA:'ആദ്യ സജ്ജീകരണം: സൂപ്പർ അഡ്മിൻ അക്കൗണ്ട് സൃഷ്ടിക്കുക. തുടർന്ന് സൂപ്പർ അഡ്മിൻ ക്വിസ് മാസ്റ്റർമാരെ ചേർക്കും.',createSA:'സൂപ്പർ അഡ്മിൻ സൃഷ്ടിക്കുക',mtabs:'👥 ക്വിസ് മാസ്റ്റർമാർ',addMaster:'ക്വിസ് മാസ്റ്ററെ ചേർക്കുക',newId:'ക്വിസ് മാസ്റ്റർ ഐഡി',remove:'നീക്കം ചെയ്യുക',reset:'പാസ്‌വേഡ് പുനഃസജ്ജമാക്കുക',mAdded:'ക്വിസ് മാസ്റ്ററെ ചേർത്തു.',mExists:'ഈ ഐഡി ഇതിനകം ഉപയോഗത്തിലുണ്ട്.',mRemoved:'ക്വിസ് മാസ്റ്ററെ നീക്കം ചെയ്തു.',mReset:'പാസ്‌വേഡ് പുനഃസജ്ജമാക്കി.',noMasters:'ഇതുവരെ ക്വിസ് മാസ്റ്റർമാരില്ല. മുകളിൽ ചേർക്കുക.',editNote:'ഓരോ ക്വിസ് മാസ്റ്റർക്കും സ്വന്തം Claude അക്കൗണ്ടിൽ ഈ ആപ്പിന്റെ എഡിറ്റ് അനുമതി (Share → can edit) നൽകണം.',gone:'ഈ ക്വിസ് മാസ്റ്റർ അക്കൗണ്ട് നീക്കം ചെയ്തു.',created:'ചേർത്തത്',who:'ആരാണ് പങ്കെടുക്കുന്നത്?',part:'പങ്കാളി',partHint:'പങ്കെടുക്കാൻ നിങ്ങളുടെ പേര് ടൈപ്പ് ചെയ്താൽ മതി.',name:'നിങ്ങളുടെ പേര്',join:'ക്വിസിൽ ചേരുക',master:'ക്വിസ് മാസ്റ്റർ',masterHint:'ക്വിസ് മാസ്റ്റർ ഐഡിയും പാസ്‌വേഡും ഉപയോഗിച്ച് സൈൻ ഇൻ ചെയ്യുക.',uid:'യൂസർ ഐഡി',pw:'പാസ്‌വേഡ്',signin:'സൈൻ ഇൻ',create:'ലോഗിൻ സൃഷ്ടിക്കുക',createHint:'ഇതുവരെ ക്വിസ് മാസ്റ്റർ ലോഗിൻ ഇല്ല. ഒരു ഐഡിയും പാസ്‌വേഡും (കുറഞ്ഞത് 4 അക്ഷരം) തിരഞ്ഞെടുക്കുക.',badpw:'ഐഡി അല്ലെങ്കിൽ പാസ്‌വേഡ് തെറ്റാണ്.',noMaster:'ഈ ആപ്പിൽ എഡിറ്റ് അനുമതിയുള്ളവർക്ക് മാത്രമേ ക്വിസ് മാസ്റ്റർ ആകാൻ കഴിയൂ.',logout:'ലോഗ് ഔട്ട്',hello:'നമസ്കാരം',waiting:'ക്വിസ് മാസ്റ്റർ ക്വിസ് തുടങ്ങുന്നതിനായി കാത്തിരിക്കുന്നു…',ended:'ക്വിസ് അവസാനിച്ചു.',finished:'നിങ്ങൾ പൂർത്തിയാക്കി! മറ്റുള്ളവർക്കായി കാത്തിരിക്കുന്നു…',rank:'സ്ഥാനം',board:'സ്കോർ പട്ടിക',nm:'പേര്',prog:'പുരോഗതി',offline:'ലൈവ് ക്വിസിൽ പങ്കെടുക്കാൻ ഈ ആപ്പിലേക്ക് പ്രവേശനമുള്ള Claude അക്കൗണ്ടിൽ സൈൻ ഇൻ ചെയ്യണം. നിങ്ങൾക്ക് സ്വന്തമായി പരിശീലിക്കാം.',practice:'സ്വന്തമായി പരിശീലിക്കാം',back:'തിരികെ',setup:'ക്വിസ് തയ്യാറാക്കുക',cat:'വിഷയം',books:'ബൈബിൾ പുസ്തകങ്ങൾ',portion:'ഭാഗം (അധ്യായങ്ങൾ)',from:'അധ്യായം മുതൽ',to:'അധ്യായം വരെ',portionHint:'അധ്യായഭാഗം തിരഞ്ഞെടുക്കാൻ ഒരു പുസ്തകം മാത്രം തിരഞ്ഞെടുക്കുക.',lessons:'പാഠങ്ങൾ',all:'എല്ലാം',level:'നിലവാരം',lv:['എല്ലാം','ലളിതം','ഇടത്തരം','കഠിനം'],age:'പ്രായവിഭാഗം',ag:{a:'എല്ലാവരും',k:'കുട്ടികൾ',y:'യുവജനങ്ങൾ',s:'മുതിർന്നവർ'},num:'ചോദ്യങ്ങൾ',time:'ഓരോ ചോദ്യത്തിനും സമയം',off:'ഇല്ല',sec:' സെ.',match:'ചോദ്യങ്ങൾ ലഭ്യം',start:'ക്വിസ് തുടങ്ങാം',startLive:'ലൈവ് ക്വിസ് തുടങ്ങുക',endLive:'ക്വിസ് അവസാനിപ്പിക്കുക',newQuiz:'പുതിയ ക്വിസ് തയ്യാറാക്കുക',live:'ലൈവ്',joined:'പേർ ചേർന്നു',done:'പൂർത്തിയാക്കി',inLobby:'കാത്തിരിക്കുന്നു',bank:'➕ ചോദ്യങ്ങൾ ചേർക്കുക',edit:'തിരുത്തുക',cancel:'തിരുത്തൽ റദ്ദാക്കുക',editing:'ചോദ്യം തിരുത്തുന്നു',updatedQ:'ചോദ്യം പുതുക്കി.',bulk:'ഒരുമിച്ച് ധാരാളം ചോദ്യങ്ങൾ പേസ്റ്റ് ചെയ്യുക',bulkHint:'ഓരോ വരിയിലും ഒരു ചോദ്യം. ഭാഗങ്ങൾ | കൊണ്ട് വേർതിരിക്കുക, അല്ലെങ്കിൽ Excel / Google Sheets കോളങ്ങൾ പേസ്റ്റ് ചെയ്യുക. ക്രമം: ചോദ്യം (ഇംഗ്ലീഷ്) | ചോദ്യം (മലയാളം) | ഓപ്ഷൻ A | B | C | D | ശരിയുത്തരം (A–D) | വിഷയം | നിലവാരം (1–3) | പ്രായം (k y s) | പുസ്തകം | അധ്യായം | പാഠം | വാക്യം. ഓപ്ഷനുകൾ “English / മലയാളം” എന്ന് എഴുതാം. ഒഴിഞ്ഞ ഭാഗങ്ങൾക്ക് മുകളിൽ തിരഞ്ഞെടുത്ത വിഷയം, നിലവാരം, പ്രായം ഉപയോഗിക്കും.',bulkBtn:'ഈ ചോദ്യങ്ങൾ ചേർക്കുക',bulkOk:'ചോദ്യങ്ങൾ ചേർത്തു.',bulkErr:'ഒഴിവാക്കിയ വരികൾ (ചോദ്യം, നാല് ഓപ്ഷൻ, ശരിയുത്തരം വേണം):',enterBtn:'ചോദ്യങ്ങൾ ചേർക്കുക',control:'ക്വിസ് നിയന്ത്രണം',none:'ഈ തിരഞ്ഞെടുപ്പിന് ചോദ്യങ്ങളില്ല. തിരഞ്ഞെടുപ്പ് മാറ്റുക.',full:'ഈ ക്വിസിൽ 100 പേർ നിറഞ്ഞു.',cap:'പരമാവധി 100 പേർ. ഓരോരുത്തർക്കും ചോദ്യങ്ങൾ വ്യത്യസ്ത ക്രമത്തിൽ ലഭിക്കും.',q:'ചോദ്യം',of:'/',score:'സ്കോർ',streak:'തുടർച്ച',ff:'50:50',skip:'ഒഴിവാക്കുക',next:'അടുത്തത്',results:'ഫലം കാണുക',quit:'നിർത്തുക',right:'ശരിയാണ്!',wrong:'തെറ്റി.',timeup:'സമയം കഴിഞ്ഞു!',ans:'ശരിയുത്തരം',yours:'നിങ്ങളുടെ ഉത്തരം',noans:'ഉത്തരം നൽകിയില്ല',skipped:'ഒഴിവാക്കി',again:'വീണ്ടും കളിക്കാം',correct:'ശരി',bstreak:'മികച്ച തുടർച്ച',review:'ഉത്തരങ്ങൾ പരിശോധിക്കാം',m1:'മികച്ച പ്രകടനം!',m2:'നന്നായി!',m3:'ഇനിയും പരിശീലിക്കൂ!',pts:'പോയിന്റ്',add:'ചോദ്യം ചേർക്കുക',qen:'ചോദ്യം ഇംഗ്ലീഷിൽ',qml:'ചോദ്യം മലയാളത്തിൽ',opt:'ഓപ്ഷൻ',mark:'ശരിയുത്തരം',book:'പുസ്തകം',chap:'അധ്യായം',lesson:'പാഠം',save:'ചോദ്യം സേവ് ചെയ്യുക',del:'നീക്കം ചെയ്യുക',saved:'ചോദ്യം എല്ലാവർക്കുമായി സേവ് ചെയ്തു.',need:'ഏതെങ്കിലും ഒരു ഭാഷയിലെങ്കിലും ചോദ്യവും നാല് ഓപ്ഷനുകളും പൂരിപ്പിക്കുക.',exp:'എക്സ്പോർട്ട് / ഇംപോർട്ട് (JSON)',copy:'കോപ്പി',imp:'ഇംപോർട്ട്',impok:'ചോദ്യങ്ങൾ ചേർത്തു.',imperr:'ഈ ടെക്സ്റ്റ് ശരിയായ ക്വിസ് ഡാറ്റയല്ല.',copied:'കോപ്പി ചെയ്തു.',custom:'ക്വിസ് മാസ്റ്റർ ചേർത്തവ',chpw:'ഐഡി അല്ലെങ്കിൽ പാസ്‌വേഡ് മാറ്റുക',updated:'ലോഗിൻ പുതുക്കി.',keys:'സൂചന: തിരഞ്ഞെടുക്കാൻ 1–4, സ്ഥിരീകരിക്കാൻ Enter.',nobank:'ഇതുവരെ ചോദ്യങ്ങളൊന്നും ചേർത്തിട്ടില്ല.',yourScore:'നിങ്ങളുടെ സ്കോർ',dupe:'ഓരോരുത്തരും സ്വന്തം Claude അക്കൗണ്ടിൽ നിന്ന് ചേരണം.',started:'തുടങ്ങിയത്',players:'പങ്കാളികൾ'}};
+const LANGS=[['en','English'],['ml','മലയാളം'],['both','English + മലയാളം']];
+const CATS=[['mix','All topics','എല്ലാ വിഷയങ്ങളും'],['bible','Bible','ബൈബിൾ'],['news','Current affairs 2026','ആനുകാലികം 2026'],['kerala','Kerala','കേരളം'],['gk','General knowledge','പൊതുവിജ്ഞാനം'],['sci','Science','ശാസ്ത്രം'],['his','History','ചരിത്രം'],['geo','Geography','ഭൂമിശാസ്ത്രം'],['comp','Computers','കമ്പ്യൂട്ടർ']];
+const BOOKS=[['General','പൊതുവായവ'],['Genesis','ഉല്പത്തി'],['Exodus','പുറപ്പാടു'],['Leviticus','ലേവ്യപുസ്തകം'],['Numbers','സംഖ്യാപുസ്തകം'],['Deuteronomy','ആവർത്തനപുസ്തകം'],['Joshua','യോശുവ'],['Judges','ന്യായാധിപന്മാർ'],['Ruth','രൂത്ത്'],['1 Samuel','1 ശമൂവേൽ'],['2 Samuel','2 ശമൂവേൽ'],['1 Kings','1 രാജാക്കന്മാർ'],['2 Kings','2 രാജാക്കന്മാർ'],['Job','ഇയ്യോബ്'],['Psalms','സങ്കീർത്തനങ്ങൾ'],['Proverbs','സദൃശവാക്യങ്ങൾ'],['Isaiah','യെശയ്യാവ്'],['Jeremiah','യിരെമ്യാവ്'],['Daniel','ദാനീയേൽ'],['Jonah','യോനാ'],['Matthew','മത്തായി'],['Mark','മർക്കൊസ്'],['Luke','ലൂക്കൊസ്'],['John','യോഹന്നാൻ'],['Acts','അപ്പൊസ്തലപ്രവൃത്തികൾ'],['Romans','റോമർ'],['1 Corinthians','1 കൊരിന്ത്യർ'],['Galatians','ഗലാത്യർ'],['Ephesians','എഫെസ്യർ'],['Colossians','കൊലൊസ്സ്യർ'],['Hebrews','എബ്രായർ'],['James','യാക്കോബ്'],['Revelation','വെളിപ്പാടു']];
+const LESSONS=[['Creation & the Flood','സൃഷ്ടിയും ജലപ്രളയവും'],['The Patriarchs','പൂർവപിതാക്കന്മാർ'],['Moses & the Exodus','മോശെയും പുറപ്പാടും'],['Conquest, Judges & Ruth','കനാൻ ദേശം, ന്യായാധിപന്മാർ, രൂത്ത്'],['Kings of Israel','ഇസ്രായേലിലെ രാജാക്കന്മാർ'],['Prophets','പ്രവാചകന്മാർ'],['Psalms & Wisdom','സങ്കീർത്തനങ്ങളും ജ്ഞാനഗ്രന്ഥങ്ങളും'],['Life of Jesus','യേശുവിന്റെ ജീവിതം'],['Apostles & Early Church','അപ്പൊസ്തലന്മാരും ആദിമസഭയും'],['Bible basics','ബൈബിൾ അടിസ്ഥാനങ്ങൾ']];
+// [topic, level 1-3, ages k/y/s, [question en, ml], options (string = same in both, or [en, ml]), correct index, (Bible: book, chapter, lesson)]
+const BANK=[
+['bible',1,'kys',['In the beginning God created what?','ആദിയിൽ ദൈവം എന്തു സൃഷ്ടിച്ചു?'],[['The heavens and the earth','ആകാശവും ഭൂമിയും'],['The sun and the moon','സൂര്യനും ചന്ദ്രനും'],['Man and woman','പുരുഷനും സ്ത്രീയും'],['The sea','സമുദ്രം']],0,'Genesis',1,'Creation & the Flood','1'],
+['bible',1,'k',['What did God create on the first day?','ഒന്നാം ദിവസം ദൈവം എന്തു സൃഷ്ടിച്ചു?'],[['Light','വെളിച്ചം'],['The sun','സൂര്യൻ'],['Plants','സസ്യങ്ങൾ'],['Animals','മൃഗങ്ങൾ']],0,'Genesis',1,'Creation & the Flood','3'],
+['bible',1,'k',['In how many days did God finish creation before he rested?','ദൈവം സൃഷ്ടി പൂർത്തിയാക്കി സ്വസ്ഥനായതിനു മുമ്പ് എത്ര ദിവസം?'],['5','6','7','10'],1,'Genesis',2,'Creation & the Flood','2'],
+['bible',2,'ky',['On which day did God create mankind?','ദൈവം മനുഷ്യനെ സൃഷ്ടിച്ചത് ഏതു ദിവസം?'],[['Third day','മൂന്നാം ദിവസം'],['Fourth day','നാലാം ദിവസം'],['Sixth day','ആറാം ദിവസം'],['Seventh day','ഏഴാം ദിവസം']],2,'Genesis',1,'Creation & the Flood','31'],
+['bible',1,'k',['Who were the first man and woman?','ആദ്യത്തെ പുരുഷനും സ്ത്രീയും ആര്?'],[['Abraham and Sarah','അബ്രാഹാമും സാറയും'],['Adam and Eve','ആദാമും ഹവ്വയും'],['Isaac and Rebekah','യിസ്ഹാക്കും റിബെക്കയും'],['Joseph and Mary','യോസേഫും മറിയയും']],1,'Genesis',3,'Creation & the Flood','20'],
+['bible',1,'k',['What was the name of the garden God planted?','ദൈവം നട്ടുണ്ടാക്കിയ തോട്ടത്തിന്റെ പേര്?'],[['Gethsemane','ഗെത്ത്ശെമന'],['Eden','ഏദെൻ'],['Canaan','കനാൻ'],['Goshen','ഗോശെൻ']],1,'Genesis',2,'Creation & the Flood','8'],
+['bible',2,'ky',['God made the woman from what part of the man?','ദൈവം സ്ത്രീയെ മനുഷ്യന്റെ ഏതു ഭാഗത്തുനിന്ന് ഉണ്ടാക്കി?'],[['Dust','പൊടി'],['A rib','ഒരു വാരിയെല്ല്'],['Clay','കളിമണ്ണ്'],['Hair','തലമുടി']],1,'Genesis',2,'Creation & the Flood','22'],
+['bible',1,'ky',['Who killed his brother Abel?','തന്റെ സഹോദരനായ ഹാബേലിനെ കൊന്നത് ആര്?'],[['Seth','ശേത്ത്'],['Cain','കയീൻ'],['Adam','ആദാം'],['Enoch','ഹാനോക്ക്']],1,'Genesis',4,'Creation & the Flood','8'],
+['bible',3,'s',['Who lived the longest according to the Bible?','ബൈബിൾ പ്രകാരം ഏറ്റവും കൂടുതൽ കാലം ജീവിച്ചത് ആര്?'],[['Noah','നോഹ'],['Adam','ആദാം'],['Methuselah','മെഥൂശലഹ്'],['Abraham','അബ്രാഹാം']],2,'Genesis',5,'Creation & the Flood','27'],
+['bible',1,'k',['Who built the ark?','പെട്ടകം ഉണ്ടാക്കിയത് ആര്?'],[['Moses','മോശെ'],['Noah','നോഹ'],['Abraham','അബ്രാഹാം'],['David','ദാവീദ്']],1,'Genesis',6,'Creation & the Flood','14'],
+['bible',1,'k',['For how many days and nights did it rain in the flood?','ജലപ്രളയകാലത്ത് എത്ര രാവും പകലും മഴ പെയ്തു?'],['7','12','40','100'],2,'Genesis',7,'Creation & the Flood','12'],
+['bible',2,'ky',['Which bird came back to Noah with an olive leaf?','ഒലിവില കൊത്തിക്കൊണ്ട് നോഹയുടെ അടുക്കൽ മടങ്ങിവന്ന പക്ഷി ഏത്?'],[['Raven','മലങ്കാക്ക'],['Dove','പ്രാവ്'],['Eagle','കഴുകൻ'],['Sparrow','കുരികിൽ']],1,'Genesis',8,'Creation & the Flood','11'],
+['bible',3,'ys',['Where did the ark come to rest?','പെട്ടകം ഉറച്ചുനിന്നത് എവിടെ?'],[['Mount Sinai','സീനായി പർവ്വതം'],['The mountains of Ararat','അരരാത്ത് പർവ്വതങ്ങൾ'],['Mount Carmel','കർമ്മേൽ പർവ്വതം'],['Mount Zion','സീയോൻ പർവ്വതം']],1,'Genesis',8,'Creation & the Flood','4'],
+['bible',1,'k',['What sign did God set in the clouds after the flood?','ജലപ്രളയത്തിനു ശേഷം ദൈവം മേഘത്തിൽ വെച്ച അടയാളം എന്ത്?'],[['A star','നക്ഷത്രം'],['A rainbow','മഴവില്ല്'],['A dove','പ്രാവ്'],['A cross','ക്രൂശ്']],1,'Genesis',9,'Creation & the Flood','13'],
+['bible',2,'ys',['Where did people build a tower to reach the heavens?','ആകാശത്തോളം എത്തുന്ന ഗോപുരം പണിയാൻ ശ്രമിച്ചത് എവിടെ?'],[['Babel','ബാബേൽ'],['Jericho','യെരീഹോ'],['Nineveh','നീനെവേ'],['Egypt','മിസ്രയീം']],0,'Genesis',11,'Creation & the Flood','9'],
+['bible',3,'s',['From which city did Abram’s family set out?','അബ്രാമിന്റെ കുടുംബം ഏതു പട്ടണത്തിൽനിന്നു പുറപ്പെട്ടു?'],[['Ur of the Chaldeans','കല്ദയരുടെ ഊർ'],['Babylon','ബാബേൽ'],['Damascus','ദമസ്കൊസ്'],['Hebron','ഹെബ്രോൻ']],0,'Genesis',11,'The Patriarchs','31'],
+['bible',1,'kys',['Who was Abraham’s wife?','അബ്രാഹാമിന്റെ ഭാര്യ ആര്?'],[['Rebekah','റിബെക്ക'],['Sarah','സാറ'],['Rachel','റാഹേൽ'],['Leah','ലേയാ']],1,'Genesis',17,'The Patriarchs','15'],
+['bible',3,'s',['How old was Abraham when Isaac was born?','യിസ്ഹാക്ക് ജനിച്ചപ്പോൾ അബ്രാഹാമിന് എത്ര വയസ്സായിരുന്നു?'],['75','90','100','120'],2,'Genesis',21,'The Patriarchs','5'],
+['bible',1,'kys',['Which son did God ask Abraham to sacrifice?','ഏതു മകനെ യാഗം കഴിക്കാനാണ് ദൈവം അബ്രാഹാമിനോടു പറഞ്ഞത്?'],[['Ishmael','യിശ്മായേൽ'],['Isaac','യിസ്ഹാക്ക്'],['Jacob','യാക്കോബ്'],['Esau','ഏശാവ്']],1,'Genesis',22,'The Patriarchs','2'],
+['bible',2,'ys',['Who sold his birthright for some stew?','ഒരു പായസത്തിനുവേണ്ടി ജ്യേഷ്ഠാവകാശം വിറ്റത് ആര്?'],[['Jacob','യാക്കോബ്'],['Esau','ഏശാവ്'],['Reuben','രൂബേൻ'],['Ishmael','യിശ്മായേൽ']],1,'Genesis',25,'The Patriarchs','33'],
+['bible',2,'kys',['God changed Jacob’s name to what?','ദൈവം യാക്കോബിന്റെ പേർ എന്താക്കി മാറ്റി?'],[['Abraham','അബ്രാഹാം'],['Israel','യിസ്രായേൽ'],['Judah','യെഹൂദാ'],['Peter','പത്രൊസ്']],1,'Genesis',32,'The Patriarchs','28'],
+['bible',2,'ky',['How many sons did Jacob have?','യാക്കോബിന് എത്ര പുത്രന്മാർ ഉണ്ടായിരുന്നു?'],['7','10','12','14'],2,'Genesis',35,'The Patriarchs','22'],
+['bible',1,'kys',['For which son did Jacob make an ornate robe?','യാക്കോബ് ഏതു മകനുവേണ്ടിയാണ് നിലയങ്കി ഉണ്ടാക്കിയത്?'],[['Benjamin','ബെന്യാമീൻ'],['Joseph','യോസേഫ്'],['Judah','യെഹൂദാ'],['Reuben','രൂബേൻ']],1,'Genesis',37,'The Patriarchs','3'],
+['bible',1,'ky',['Joseph explained the dreams of which ruler in Egypt?','മിസ്രയീമിൽ യോസേഫ് ആരുടെ സ്വപ്നങ്ങൾക്കാണ് അർത്ഥം പറഞ്ഞത്?'],[['Pharaoh','ഫറവോൻ'],['Nebuchadnezzar','നെബൂഖദ്നേസർ'],['Herod','ഹെരോദാവ്'],['Caesar','കൈസർ']],0,'Genesis',41,'The Patriarchs','25'],
+['bible',2,'ky',['Who found baby Moses in a basket by the river?','നദിക്കരയിൽ പെട്ടകത്തിൽ കിടന്ന കുഞ്ഞായ മോശെയെ കണ്ടെത്തിയത് ആര്?'],[['Miriam','മിര്യാം'],['Pharaoh’s daughter','ഫറവോന്റെ പുത്രി'],['Moses’ mother','മോശെയുടെ അമ്മ'],['A shepherd','ഒരു ഇടയൻ']],1,'Exodus',2,'Moses & the Exodus','5'],
+['bible',1,'kys',['From what did God speak to Moses in the desert?','മരുഭൂമിയിൽ ദൈവം മോശെയോട് എന്തിന്റെ നടുവിൽനിന്നു സംസാരിച്ചു?'],[['A burning bush','കത്തുന്ന മുൾപടർപ്പ്'],['A cloud','മേഘം'],['A rock','പാറ'],['A tree','വൃക്ഷം']],0,'Exodus',3,'Moses & the Exodus','2'],
+['bible',1,'ys',['Who was Moses’ brother?','മോശെയുടെ സഹോദരൻ ആര്?'],[['Joshua','യോശുവ'],['Aaron','അഹരോൻ'],['Caleb','കാലേബ്'],['Samuel','ശമൂവേൽ']],1,'Exodus',4,'Moses & the Exodus','14'],
+['bible',2,'kys',['How many plagues did God send on Egypt?','ദൈവം മിസ്രയീമിന്മേൽ എത്ര ബാധകൾ അയച്ചു?'],['7','10','12','40'],1,'Exodus',7,'Moses & the Exodus','14'],
+['bible',1,'kys',['Who led the Israelites out of Egypt?','യിസ്രായേൽമക്കളെ മിസ്രയീമിൽനിന്നു നയിച്ചത് ആര്?'],[['Moses','മോശെ'],['Joshua','യോശുവ'],['Aaron','അഹരോൻ'],['Samuel','ശമൂവേൽ']],0,'Exodus',12,'Moses & the Exodus','51'],
+['bible',1,'k',['Which sea did God part for the Israelites?','യിസ്രായേല്യർക്കുവേണ്ടി ദൈവം വിഭാഗിച്ച കടൽ ഏത്?'],[['The Dead Sea','ചാവുകടൽ'],['The Red Sea','ചെങ്കടൽ'],['The Sea of Galilee','ഗലീലക്കടൽ'],['The Great Sea','മഹാസമുദ്രം']],1,'Exodus',14,'Moses & the Exodus','21'],
+['bible',1,'ky',['What bread from heaven did Israel eat in the desert?','മരുഭൂമിയിൽ യിസ്രായേൽ ഭക്ഷിച്ച സ്വർഗ്ഗീയ അപ്പം എന്ത്?'],[['Manna','മന്നാ'],['Barley loaves','യവയപ്പം'],['Figs','അത്തിപ്പഴം'],['Quail','കാട']],0,'Exodus',16,'Moses & the Exodus','31'],
+['bible',3,'ys',['On which mountain did Moses receive the Ten Commandments?','മോശെക്കു പത്തു കല്പന ലഭിച്ചത് ഏതു പർവ്വതത്തിൽ?'],[['Mount of Olives','ഒലിവുമല'],['Mount Sinai','സീനായി പർവ്വതം'],['Mount Ararat','അരരാത്ത് പർവ്വതം'],['Mount Carmel','കർമ്മേൽ പർവ്വതം']],1,'Exodus',19,'Moses & the Exodus','20'],
+['bible',1,'kys',['How many commandments did God give Moses?','ദൈവം മോശെക്ക് എത്ര കല്പനകൾ നൽകി?'],['5','7','10','12'],2,'Exodus',20,'Moses & the Exodus','1'],
+['bible',2,'ys',['What idol did the Israelites make while Moses was on the mountain?','മോശെ പർവ്വതത്തിലായിരുന്നപ്പോൾ യിസ്രായേല്യർ ഉണ്ടാക്കിയ വിഗ്രഹം?'],[['A golden calf','പൊൻകാളക്കുട്ടി'],['A bronze snake','താമ്രസർപ്പം'],['A silver lion','വെള്ളിസിംഹം'],['A stone pillar','കൽത്തൂൺ']],0,'Exodus',32,'Moses & the Exodus','4'],
+['bible',1,'ys',['Who led Israel into Canaan after Moses died?','മോശെയുടെ മരണശേഷം യിസ്രായേലിനെ കനാനിലേക്കു നയിച്ചത് ആര്?'],[['Aaron','അഹരോൻ'],['Joshua','യോശുവ'],['Caleb','കാലേബ്'],['Gideon','ഗിദെയോൻ']],1,'Joshua',1,'Conquest, Judges & Ruth','2'],
+['bible',1,'kys',['The walls of which city fell when Israel shouted?','യിസ്രായേൽ ആർപ്പിട്ടപ്പോൾ ഏതു പട്ടണത്തിന്റെ മതിൽ വീണു?'],[['Jerusalem','യെരൂശലേം'],['Jericho','യെരീഹോ'],['Ai','ഹായി'],['Bethel','ബേഥേൽ']],1,'Joshua',6,'Conquest, Judges & Ruth','20'],
+['bible',1,'ky',['Samson’s great strength was linked to his what?','ശിംശോന്റെ മഹാബലം എന്തുമായി ബന്ധപ്പെട്ടിരുന്നു?'],[['Sword','വാൾ'],['Hair','തലമുടി'],['Shield','പരിച'],['Robe','അങ്കി']],1,'Judges',16,'Conquest, Judges & Ruth','17'],
+['bible',2,'ys',['Who was Ruth’s mother-in-law?','രൂത്തിന്റെ അമ്മാവിയമ്മ ആര്?'],[['Orpah','ഒർപ്പാ'],['Naomi','നൊവൊമി'],['Hannah','ഹന്നാ'],['Deborah','ദെബോരാ']],1,'Ruth',1,'Conquest, Judges & Ruth','4'],
+['bible',3,'s',['Whom did Ruth marry in Bethlehem?','ബേത്ത്ലേഹെമിൽ വെച്ച് രൂത്ത് ആരെ വിവാഹം കഴിച്ചു?'],[['Boaz','ബോവസ്'],['Obed','ഓബേദ്'],['Elimelek','എലീമേലെക്ക്'],['Jesse','യിശ്ശായി']],0,'Ruth',4,'Conquest, Judges & Ruth','13'],
+['bible',2,'s',['Who was the mother of the prophet Samuel?','ശമൂവേൽ പ്രവാചകന്റെ അമ്മ ആര്?'],[['Hannah','ഹന്നാ'],['Sarah','സാറ'],['Ruth','രൂത്ത്'],['Elizabeth','എലീശബെത്ത്']],0,'1 Samuel',1,'Kings of Israel','20'],
+['bible',2,'s',['Who was the first king of Israel?','യിസ്രായേലിന്റെ ആദ്യത്തെ രാജാവ് ആര്?'],[['David','ദാവീദ്'],['Saul','ശൌൽ'],['Solomon','ശലോമോൻ'],['Samuel','ശമൂവേൽ']],1,'1 Samuel',10,'Kings of Israel','1'],
+['bible',1,'k',['What was David’s work as a boy?','ബാലനായിരുന്നപ്പോൾ ദാവീദിന്റെ ജോലി എന്തായിരുന്നു?'],[['Fisherman','മീൻപിടുത്തക്കാരൻ'],['Shepherd','ആടുമേയ്ക്കുന്നവൻ'],['Carpenter','തച്ചൻ'],['Soldier','പടയാളി']],1,'1 Samuel',16,'Kings of Israel','11'],
+['bible',2,'ky',['Who defeated the Philistine giant Goliath?','ഫെലിസ്ത്യമല്ലനായ ഗൊല്യാത്തിനെ തോല്പിച്ചത് ആര്?'],[['Saul','ശൌൽ'],['David','ദാവീദ്'],['Samson','ശിംശോൻ'],['Solomon','ശലോമോൻ']],1,'1 Samuel',17,'Kings of Israel','50'],
+['bible',1,'k',['What did David use to defeat Goliath?','ഗൊല്യാത്തിനെ തോല്പിക്കാൻ ദാവീദ് എന്ത് ഉപയോഗിച്ചു?'],[['A sword','വാൾ'],['A sling and a stone','കവിണയും കല്ലും'],['A spear','കുന്തം'],['A bow and arrow','വില്ലും അമ്പും']],1,'1 Samuel',17,'Kings of Israel','49'],
+['bible',2,'ys',['Which son of Saul was David’s closest friend?','ദാവീദിന്റെ ഉറ്റസ്നേഹിതനായിരുന്ന ശൌലിന്റെ മകൻ ആര്?'],[['Jonathan','യോനാഥാൻ'],['Absalom','അബ്ശാലോം'],['Abner','അബ്നേർ'],['Ishmael','യിശ്മായേൽ']],0,'1 Samuel',18,'Kings of Israel','1'],
+['bible',2,'ys',['Which son of David asked God for wisdom?','ജ്ഞാനത്തിനായി ദൈവത്തോട് അപേക്ഷിച്ച ദാവീദിന്റെ മകൻ ആര്?'],[['Absalom','അബ്ശാലോം'],['Solomon','ശലോമോൻ'],['Nathan','നാഥാൻ'],['Adonijah','അദോനീയാവ്']],1,'1 Kings',3,'Kings of Israel','9'],
+['bible',1,'ys',['Who built the temple in Jerusalem?','യെരൂശലേമിലെ ദൈവാലയം പണിതത് ആര്?'],[['David','ദാവീദ്'],['Solomon','ശലോമോൻ'],['Saul','ശൌൽ'],['Moses','മോശെ']],1,'1 Kings',6,'Kings of Israel','14'],
+['bible',2,'ys',['Which prophet was fed by ravens?','കാക്കകൾ ഭക്ഷണം കൊണ്ടുവന്നു കൊടുത്ത പ്രവാചകൻ ആര്?'],[['Elisha','എലീശാ'],['Elijah','ഏലീയാവ്'],['Jonah','യോനാ'],['Isaiah','യെശയ്യാവ്']],1,'1 Kings',17,'Prophets','6'],
+['bible',3,'s',['On which mountain did Elijah challenge the prophets of Baal?','ഏലീയാവ് ബാലിന്റെ പ്രവാചകന്മാരെ വെല്ലുവിളിച്ചത് ഏതു പർവ്വതത്തിൽ?'],[['Mount Sinai','സീനായി പർവ്വതം'],['Mount Carmel','കർമ്മേൽ പർവ്വതം'],['Mount Zion','സീയോൻ പർവ്വതം'],['Mount Hermon','ഹെർമ്മോൻ പർവ്വതം']],1,'1 Kings',18,'Prophets','19'],
+['bible',1,'ys',['Who wrote many of the Psalms?','സങ്കീർത്തനങ്ങളിൽ പലതും എഴുതിയത് ആര്?'],[['Moses','മോശെ'],['David','ദാവീദ്'],['Solomon','ശലോമോൻ'],['Isaiah','യെശയ്യാവ്']],1,'Psalms',0,'Psalms & Wisdom',''],
+['bible',2,'s',['“The LORD is my shepherd” begins which psalm?','“യഹോവ എന്റെ ഇടയനാകുന്നു” എന്നു തുടങ്ങുന്ന സങ്കീർത്തനം ഏത്?'],['1','23','51','91'],1,'Psalms',23,'Psalms & Wisdom','1'],
+['bible',3,'s',['Which is the longest psalm?','ഏറ്റവും നീളം കൂടിയ സങ്കീർത്തനം ഏത്?'],[['Psalm 23','സങ്കീർത്തനം 23'],['Psalm 91','സങ്കീർത്തനം 91'],['Psalm 119','സങ്കീർത്തനം 119'],['Psalm 150','സങ്കീർത്തനം 150']],2,'Psalms',119,'Psalms & Wisdom',''],
+['bible',2,'ys',['“The fear of the LORD is the beginning of …” what? (Proverbs 1:7)','“യഹോവാഭക്തി … ആരംഭമാകുന്നു” (സദൃശവാക്യങ്ങൾ 1:7). വിട്ടുപോയ വാക്ക്?'],[['knowledge','പരിജ്ഞാനത്തിന്റെ'],['wealth','ധനത്തിന്റെ'],['strength','ബലത്തിന്റെ'],['peace','സമാധാനത്തിന്റെ']],0,'Proverbs',1,'Psalms & Wisdom','7'],
+['bible',3,'ys',['Isaiah said the virgin’s son would be called what?','കന്യക പ്രസവിക്കുന്ന മകന് എന്തു പേർ വിളിക്കുമെന്നാണ് യെശയ്യാവ് പറഞ്ഞത്?'],[['Immanuel','ഇമ്മാനൂവേൽ'],['Elijah','ഏലീയാവ്'],['Samuel','ശമൂവേൽ'],['Israel','യിസ്രായേൽ']],0,'Isaiah',7,'Prophets','14'],
+['bible',2,'kys',['Who were Daniel’s three friends thrown into the blazing furnace?','കത്തുന്ന തീച്ചൂളയിൽ എറിയപ്പെട്ട ദാനീയേലിന്റെ മൂന്നു സ്നേഹിതന്മാർ?'],[['Peter, James and John','പത്രൊസ്, യാക്കോബ്, യോഹന്നാൻ'],['Shadrach, Meshach and Abednego','ശദ്രക്, മേശക്, അബേദ്-നെഗോ'],['Moses, Aaron and Miriam','മോശെ, അഹരോൻ, മിര്യാം'],['Shem, Ham and Japheth','ശേം, ഹാം, യാഫെത്ത്']],1,'Daniel',3,'Prophets','20'],
+['bible',2,'ky',['Who was thrown into the lions’ den?','സിംഹങ്ങളുടെ ഗുഹയിൽ എറിയപ്പെട്ടത് ആര്?'],[['Daniel','ദാനീയേൽ'],['Joseph','യോസേഫ്'],['Jonah','യോനാ'],['Elijah','ഏലീയാവ്']],0,'Daniel',6,'Prophets','16'],
+['bible',3,'ys',['How many times a day did Daniel pray?','ദാനീയേൽ ദിവസം എത്ര പ്രാവശ്യം പ്രാർത്ഥിച്ചു?'],[['Once','ഒരു പ്രാവശ്യം'],['Twice','രണ്ടു പ്രാവശ്യം'],['Three times','മൂന്നു പ്രാവശ്യം'],['Seven times','ഏഴു പ്രാവശ്യം']],2,'Daniel',6,'Prophets','10'],
+['bible',2,'ky',['To which city did God send Jonah?','ദൈവം യോനയെ ഏതു പട്ടണത്തിലേക്ക് അയച്ചു?'],[['Babylon','ബാബേൽ'],['Nineveh','നീനെവേ'],['Tarshish','തർശീശ്'],['Jerusalem','യെരൂശലേം']],1,'Jonah',1,'Prophets','2'],
+['bible',1,'k',['Who was swallowed by a huge fish?','ഒരു മഹാമത്സ്യം വിഴുങ്ങിയത് ആരെ?'],[['Jonah','യോനാ'],['Peter','പത്രൊസ്'],['Elijah','ഏലീയാവ്'],['Daniel','ദാനീയേൽ']],0,'Jonah',1,'Prophets','17'],
+['bible',2,'k',['How long was Jonah inside the fish?','യോനാ മത്സ്യത്തിന്റെ വയറ്റിൽ എത്ര നാൾ ഇരുന്നു?'],[['One day','ഒരു ദിവസം'],['Three days and three nights','മൂന്നു രാവും മൂന്നു പകലും'],['Seven days','ഏഴു ദിവസം'],['Forty days','നാല്പതു ദിവസം']],1,'Jonah',1,'Prophets','17'],
+['bible',1,'kys',['Where was Jesus born?','യേശു ജനിച്ചത് എവിടെ?'],[['Nazareth','നസറെത്ത്'],['Jerusalem','യെരൂശലേം'],['Bethlehem','ബേത്ത്ലേഹെം'],['Galilee','ഗലീല']],2,'Matthew',2,'Life of Jesus','1'],
+['bible',2,'kys',['What gifts did the Magi bring to Jesus?','വിദ്വാന്മാർ യേശുവിനു കാഴ്ചവെച്ചത് എന്ത്?'],[['Gold, frankincense and myrrh','പൊന്ന്, കുന്തുരുക്കം, മൂർ'],['Silver, oil and bread','വെള്ളി, എണ്ണ, അപ്പം'],['Lambs and doves','കുഞ്ഞാടുകളും പ്രാവുകളും'],['Robes and sandals','അങ്കിയും ചെരിപ്പും']],0,'Matthew',2,'Life of Jesus','11'],
+['bible',1,'kys',['Who baptized Jesus?','യേശുവിനെ സ്നാനം കഴിപ്പിച്ചത് ആര്?'],[['Peter','പത്രൊസ്'],['John the Baptist','യോഹന്നാൻ സ്നാപകൻ'],['Paul','പൗലൊസ്'],['Andrew','അന്ത്രെയാസ്']],1,'Matthew',3,'Life of Jesus','13'],
+['bible',1,'ky',['For how many days did Jesus fast in the wilderness?','യേശു മരുഭൂമിയിൽ എത്ര ദിവസം ഉപവസിച്ചു?'],['3','7','12','40'],3,'Matthew',4,'Life of Jesus','2'],
+['bible',3,'s',['In which chapter of Matthew is the Lord’s Prayer found?','കർത്താവിന്റെ പ്രാർത്ഥന മത്തായിയുടെ ഏത് അദ്ധ്യായത്തിലാണ്?'],['5','6','7','10'],1,'Matthew',6,'Life of Jesus','9'],
+['bible',1,'k',['With how many loaves and fish did Jesus feed the 5,000?','യേശു അയ്യായിരം പേരെ പോഷിപ്പിച്ചത് എത്ര അപ്പവും മീനും കൊണ്ട്?'],[['Two loaves and five fish','രണ്ട് അപ്പവും അഞ്ചു മീനും'],['Five loaves and two fish','അഞ്ച് അപ്പവും രണ്ടു മീനും'],['Seven loaves and three fish','ഏഴ് അപ്പവും മൂന്നു മീനും'],['Twelve loaves and one fish','പന്ത്രണ്ട് അപ്പവും ഒരു മീനും']],1,'Matthew',14,'Life of Jesus','17'],
+['bible',2,'ky',['Which disciple walked on the water towards Jesus?','വെള്ളത്തിന്മീതെ യേശുവിന്റെ അടുക്കലേക്കു നടന്ന ശിഷ്യൻ ആര്?'],[['John','യോഹന്നാൻ'],['Peter','പത്രൊസ്'],['Thomas','തോമാസ്'],['Andrew','അന്ത്രെയാസ്']],1,'Matthew',14,'Life of Jesus','29'],
+['bible',1,'ys',['Who betrayed Jesus?','യേശുവിനെ കാണിച്ചുകൊടുത്തത് ആര്?'],[['Peter','പത്രൊസ്'],['Thomas','തോമാസ്'],['Judas Iscariot','യൂദാ ഈസ്കര്യോത്താവ്'],['John','യോഹന്നാൻ']],2,'Matthew',26,'Life of Jesus','14'],
+['bible',2,'ys',['Which Roman governor handed Jesus over to be crucified?','യേശുവിനെ ക്രൂശിക്കാൻ ഏല്പിച്ചുകൊടുത്ത റോമൻ ദേശാധിപതി ആര്?'],[['Herod','ഹെരോദാവ്'],['Pontius Pilate','പൊന്തിയൊസ് പീലാത്തൊസ്'],['Caesar Augustus','ഔഗുസ്തൊസ് കൈസർ'],['Caiaphas','കയ്യഫാവ്']],1,'Matthew',27,'Life of Jesus','26'],
+['bible',3,'ys',['Which prisoner was released instead of Jesus?','യേശുവിനു പകരം വിട്ടയച്ച തടവുകാരൻ ആര്?'],[['Barabbas','ബറബ്ബാസ്'],['Barnabas','ബർന്നബാസ്'],['Bartimaeus','ബർത്തിമായി'],['Lazarus','ലാസർ']],0,'Matthew',27,'Life of Jesus','26'],
+['bible',2,'kys',['How many apostles did Jesus appoint?','യേശു എത്ര അപ്പൊസ്തലന്മാരെ നിയമിച്ചു?'],['7','10','12','40'],2,'Mark',3,'Life of Jesus','14'],
+['bible',1,'kys',['Who was the mother of Jesus?','യേശുവിന്റെ അമ്മ ആര്?'],[['Elizabeth','എലീശബെത്ത്'],['Mary','മറിയ'],['Martha','മാർത്ത'],['Sarah','സാറ']],1,'Luke',1,'Life of Jesus','30'],
+['bible',1,'kys',['In the parable, who helped the man beaten by robbers?','ഉപമയിൽ കള്ളന്മാരുടെ കയ്യിൽ അകപ്പെട്ടവനെ സഹായിച്ചത് ആര്?'],[['A priest','ഒരു പുരോഹിതൻ'],['A Levite','ഒരു ലേവ്യൻ'],['A Samaritan','ഒരു ശമര്യൻ'],['A soldier','ഒരു പടയാളി']],2,'Luke',10,'Life of Jesus','33'],
+['bible',2,'ky',['Which tax collector climbed a tree to see Jesus?','യേശുവിനെ കാണാൻ മരത്തിൽ കയറിയ ചുങ്കക്കാരൻ ആര്?'],[['Matthew','മത്തായി'],['Zacchaeus','സക്കായി'],['Nicodemus','നിക്കോദേമൊസ്'],['Bartimaeus','ബർത്തിമായി']],1,'Luke',19,'Life of Jesus','4'],
+['bible',2,'y',['Which disciple disowned Jesus three times?','യേശുവിനെ മൂന്നു പ്രാവശ്യം തള്ളിപ്പറഞ്ഞ ശിഷ്യൻ ആര്?'],[['John','യോഹന്നാൻ'],['Peter','പത്രൊസ്'],['Andrew','അന്ത്രെയാസ്'],['Matthew','മത്തായി']],1,'Luke',22,'Life of Jesus','61'],
+['bible',1,'kys',['On which day did Jesus rise from the dead?','യേശു മരിച്ചവരിൽനിന്ന് ഉയിർത്തെഴുന്നേറ്റത് എത്രാം ദിവസം?'],[['First day','ഒന്നാം ദിവസം'],['Third day','മൂന്നാം ദിവസം'],['Seventh day','ഏഴാം ദിവസം'],['Fortieth day','നാല്പതാം ദിവസം']],1,'Luke',24,'Life of Jesus','7'],
+['bible',3,'ky',['At the wedding in Cana, Jesus turned water into what?','കാനാവിലെ കല്യാണത്തിൽ യേശു വെള്ളം എന്താക്കി?'],[['Milk','പാൽ'],['Wine','വീഞ്ഞ്'],['Oil','എണ്ണ'],['Honey','തേൻ']],1,'John',2,'Life of Jesus','9'],
+['bible',2,'kys',['Which verse begins “For God so loved the world”?','“തന്റെ ഏകജാതനായ പുത്രനെ നല്കുവാൻ തക്കവണ്ണം ദൈവം ലോകത്തെ സ്നേഹിച്ചു” — ഏതു വാക്യം?'],[['John 3:16','യോഹന്നാൻ 3:16'],['Matthew 5:16','മത്തായി 5:16'],['Romans 3:23','റോമർ 3:23'],['Psalm 23:1','സങ്കീർത്തനം 23:1']],0,'John',3,'Life of Jesus','16'],
+['bible',2,'ys',['Whom did Jesus raise from the dead after four days in the tomb?','നാലു ദിവസം കല്ലറയിൽ കിടന്നവനെ യേശു ഉയിർപ്പിച്ചു. ആരെ?'],[['Lazarus','ലാസർ'],['Jairus','യായീറൊസ്'],['Stephen','സ്തെഫാനൊസ്'],['Nicodemus','നിക്കോദേമൊസ്']],0,'John',11,'Life of Jesus','43'],
+['bible',2,'ys',['Where was Jesus crucified?','യേശുവിനെ ക്രൂശിച്ചത് എവിടെ?'],[['Gethsemane','ഗെത്ത്ശെമന'],['Golgotha','ഗൊല്ഗോഥാ'],['Bethany','ബേഥാന്യ'],['Mount of Olives','ഒലിവുമല']],1,'John',19,'Life of Jesus','17'],
+['bible',3,'s',['Who first saw the risen Jesus at the tomb in John 20?','യോഹന്നാൻ 20-ൽ കല്ലറയ്ക്കരികെ ഉയിർത്തെഴുന്നേറ്റ യേശുവിനെ ആദ്യം കണ്ടത് ആര്?'],[['Mary Magdalene','മഗ്ദലക്കാരത്തി മറിയ'],['Peter','പത്രൊസ്'],['Martha','മാർത്ത'],['Thomas','തോമാസ്']],0,'John',20,'Life of Jesus','16'],
+['bible',3,'s',['Who was chosen to replace Judas as an apostle?','യൂദായ്ക്കു പകരം അപ്പൊസ്തലനായി തിരഞ്ഞെടുക്കപ്പെട്ടത് ആര്?'],[['Barnabas','ബർന്നബാസ്'],['Matthias','മത്ഥിയാസ്'],['Silas','ശീലാസ്'],['Timothy','തിമൊഥെയൊസ്']],1,'Acts',1,'Apostles & Early Church','26'],
+['bible',1,'ys',['Who came upon the disciples at Pentecost?','പെന്തെക്കൊസ്ത് നാളിൽ ശിഷ്യന്മാരുടെമേൽ വന്നത്?'],[['An angel','ഒരു ദൂതൻ'],['The Holy Spirit','പരിശുദ്ധാത്മാവ്'],['Moses and Elijah','മോശെയും ഏലീയാവും'],['A great storm','ഒരു വലിയ കൊടുങ്കാറ്റ്']],1,'Acts',2,'Apostles & Early Church','4'],
+['bible',3,'ys',['Who was the first Christian martyr?','ആദ്യത്തെ ക്രിസ്തീയ രക്തസാക്ഷി ആര്?'],[['James','യാക്കോബ്'],['Stephen','സ്തെഫാനൊസ്'],['Peter','പത്രൊസ്'],['Paul','പൗലൊസ്']],1,'Acts',7,'Apostles & Early Church','59'],
+['bible',2,'ys',['On the road to which city did Saul meet the risen Jesus?','ഏതു പട്ടണത്തിലേക്കുള്ള വഴിയിൽ വെച്ചാണ് ശൌൽ ഉയിർത്തെഴുന്നേറ്റ യേശുവിനെ കണ്ടത്?'],[['Jerusalem','യെരൂശലേം'],['Damascus','ദമസ്കൊസ്'],['Antioch','അന്ത്യൊക്ക്യ'],['Rome','റോമ']],1,'Acts',9,'Apostles & Early Church','3'],
+['bible',3,'y',['Saul was also called by what name?','ശൌലിന്റെ മറ്റൊരു പേര് എന്ത്?'],[['Simon','ശിമോൻ'],['Paul','പൗലൊസ്'],['Silas','ശീലാസ്'],['Stephen','സ്തെഫാനൊസ്']],1,'Acts',13,'Apostles & Early Church','9'],
+['bible',3,'ys',['Who travelled with Paul on his first missionary journey?','പൗലൊസിന്റെ ആദ്യ സുവിശേഷയാത്രയിൽ കൂടെയുണ്ടായിരുന്നത് ആര്?'],[['Barnabas','ബർന്നബാസ്'],['Peter','പത്രൊസ്'],['Luke','ലൂക്കൊസ്'],['Titus','തീത്തൊസ്']],0,'Acts',13,'Apostles & Early Church','2'],
+['bible',2,'ys',['“For the wages of sin is …” what? (Romans 6:23)','“പാപത്തിന്റെ ശമ്പളം … അത്രേ” (റോമർ 6:23). വിട്ടുപോയ വാക്ക്?'],[['death','മരണം'],['shame','ലജ്ജ'],['sorrow','ദുഃഖം'],['poverty','ദാരിദ്ര്യം']],0,'Romans',6,'Apostles & Early Church','23'],
+['bible',1,'ys',['Faith, hope and love — which is the greatest?','വിശ്വാസം, പ്രത്യാശ, സ്നേഹം — ഇവയിൽ വലിയത് ഏത്?'],[['Faith','വിശ്വാസം'],['Hope','പ്രത്യാശ'],['Love','സ്നേഹം'],['All equal','എല്ലാം തുല്യം']],2,'1 Corinthians',13,'Apostles & Early Church','13'],
+['bible',2,'ys',['What is listed first in the fruit of the Spirit?','ആത്മാവിന്റെ ഫലത്തിൽ ആദ്യം പറയുന്നത് എന്ത്?'],[['Joy','സന്തോഷം'],['Peace','സമാധാനം'],['Love','സ്നേഹം'],['Patience','ദീർഘക്ഷമ']],2,'Galatians',5,'Apostles & Early Church','22'],
+['bible',3,'ys',['Which Gospel writer was a doctor?','വൈദ്യനായിരുന്ന സുവിശേഷകൻ ആര്?'],[['Matthew','മത്തായി'],['Mark','മർക്കൊസ്'],['Luke','ലൂക്കൊസ്'],['John','യോഹന്നാൻ']],2,'Colossians',4,'Apostles & Early Church','14'],
+['bible',3,'s',['On which island did John receive the Revelation?','യോഹന്നാനു വെളിപ്പാടു ലഭിച്ചത് ഏതു ദ്വീപിൽ?'],[['Cyprus','കുപ്രൊസ്'],['Crete','ക്രേത്ത'],['Patmos','പത്മൊസ്'],['Malta','മെലിത്ത']],2,'Revelation',1,'Apostles & Early Church','9'],
+['bible',1,'ys',['What is the first book of the Bible?','ബൈബിളിലെ ആദ്യത്തെ പുസ്തകം ഏത്?'],[['Exodus','പുറപ്പാടു'],['Genesis','ഉല്പത്തി'],['Matthew','മത്തായി'],['Psalms','സങ്കീർത്തനങ്ങൾ']],1,'General',0,'Bible basics',''],
+['bible',1,'kys',['What is the last book of the Bible?','ബൈബിളിലെ അവസാനത്തെ പുസ്തകം ഏത്?'],[['Jude','യൂദാ'],['Revelation','വെളിപ്പാടു'],['Acts','അപ്പൊസ്തലപ്രവൃത്തികൾ'],['Malachi','മലാഖി']],1,'General',0,'Bible basics',''],
+['bible',2,'ys',['How many books are in the Bible (NIV / സത്യവേദപുസ്തകം)?','ബൈബിളിൽ (സത്യവേദപുസ്തകം / NIV) എത്ര പുസ്തകങ്ങളുണ്ട്?'],['39','27','66','73'],2,'General',0,'Bible basics',''],
+['bible',2,'ys',['How many books are in the Old Testament?','പഴയനിയമത്തിൽ എത്ര പുസ്തകങ്ങളുണ്ട്?'],['27','39','46','66'],1,'General',0,'Bible basics',''],
+['bible',2,'ys',['How many books are in the New Testament?','പുതിയനിയമത്തിൽ എത്ര പുസ്തകങ്ങളുണ്ട്?'],['24','27','39','46'],1,'General',0,'Bible basics',''],
+['bible',2,'ys',['Who wrote most of the letters in the New Testament?','പുതിയനിയമത്തിലെ ലേഖനങ്ങളിൽ ഭൂരിഭാഗവും എഴുതിയത് ആര്?'],[['Peter','പത്രൊസ്'],['John','യോഹന്നാൻ'],['Paul','പൗലൊസ്'],['James','യാക്കോബ്']],2,'General',0,'Bible basics',''],
+['bible',3,'s',['Which book comes right after Acts?','അപ്പൊസ്തലപ്രവൃത്തികൾക്കു തൊട്ടുപിന്നാലെ വരുന്ന പുസ്തകം ഏത്?'],[['Galatians','ഗലാത്യർ'],['Romans','റോമർ'],['Hebrews','എബ്രായർ'],['1 Corinthians','1 കൊരിന്ത്യർ']],1,'General',0,'Bible basics',''],
+['news',1,'kys',['Which country won the 2026 FIFA World Cup?','2026 ഫിഫ ലോകകപ്പ് നേടിയ രാജ്യം ഏത്?'],[['Argentina','അർജന്റീന'],['Spain','സ്പെയിൻ'],['France','ഫ്രാൻസ്'],['Brazil','ബ്രസീൽ']],1],
+['news',1,'kys',['Which team won the 2026 Men’s T20 Cricket World Cup?','2026 പുരുഷ ടി20 ക്രിക്കറ്റ് ലോകകപ്പ് നേടിയ ടീം ഏത്?'],[['Australia','ഓസ്ട്രേലിയ'],['England','ഇംഗ്ലണ്ട്'],['India','ഇന്ത്യ'],['New Zealand','ന്യൂസിലൻഡ്']],2],
+['news',2,'ky',['Which team did Spain beat in the 2026 World Cup final?','2026 ലോകകപ്പ് ഫൈനലിൽ സ്പെയിൻ തോൽപ്പിച്ച ടീം ഏത്?'],[['Argentina','അർജന്റീന'],['France','ഫ്രാൻസ്'],['Portugal','പോർച്ചുഗൽ'],['Brazil','ബ്രസീൽ']],0],
+['news',2,'kys',['Which city hosted the 2026 Commonwealth Games?','2026 കോമൺവെൽത്ത് ഗെയിംസിന് ആതിഥേയത്വം വഹിച്ച നഗരം ഏത്?'],[['London','ലണ്ടൻ'],['Glasgow','ഗ്ലാസ്ഗോ'],['Birmingham','ബർമിങ്ഹാം'],['Ahmedabad','അഹമ്മദാബാദ്']],1],
+['news',2,'kys',['Which Kerala-born batter scored 89 in the 2026 T20 World Cup final?','2026 ടി20 ലോകകപ്പ് ഫൈനലിൽ 89 റൺസ് നേടിയ മലയാളി താരം ആര്?'],[['Virat Kohli','വിരാട് കോലി'],['Sanju Samson','സഞ്ജു സാംസൺ'],['Rohit Sharma','രോഹിത് ശർമ'],['Shubman Gill','ശുഭ്മൻ ഗിൽ']],1],
+['news',2,'kys',['Which Indian city will host the 2030 Commonwealth Games?','2030 കോമൺവെൽത്ത് ഗെയിംസ് നടക്കുന്ന ഇന്ത്യൻ നഗരം ഏത്?'],[['New Delhi','ന്യൂഡൽഹി'],['Mumbai','മുംബൈ'],['Ahmedabad','അഹമ്മദാബാദ്'],['Kochi','കൊച്ചി']],2],
+['news',2,'kys',['Which medal did Neeraj Chopra win in javelin at the 2026 Commonwealth Games?','2026 കോമൺവെൽത്ത് ഗെയിംസിൽ ജാവലിനിൽ നീരജ് ചോപ്ര നേടിയ മെഡൽ?'],[['Gold','സ്വർണം'],['Silver','വെള്ളി'],['Bronze','വെങ്കലം'],['No medal','മെഡൽ ഇല്ല']],1],
+['news',2,'kys',['Which weightlifter won India’s first gold at the 2026 Commonwealth Games?','2026 കോമൺവെൽത്ത് ഗെയിംസിൽ ഇന്ത്യയുടെ ആദ്യ സ്വർണം നേടിയ ഭാരോദ്വഹന താരം?'],[['Mirabai Chanu','മീരാബായ് ചാനു'],['P. V. Sindhu','പി. വി. സിന്ധു'],['Mary Kom','മേരി കോം'],['Lovlina Borgohain','ലവ്‌ലിന ബോർഗോഹെയ്ൻ']],0],
+['news',2,'y',['Who won the Golden Boot at the 2026 FIFA World Cup?','2026 ഫിഫ ലോകകപ്പിൽ ഗോൾഡൻ ബൂട്ട് നേടിയത് ആര്?'],[['Lionel Messi','ലയണൽ മെസ്സി'],['Erling Haaland','എർലിങ് ഹാലൻഡ്'],['Kylian Mbappé','കിലിയൻ എംബാപ്പെ'],['Lamine Yamal','ലമീൻ യമാൽ']],2],
+['news',3,'ys',['By how many runs did India beat New Zealand in the 2026 T20 World Cup final?','2026 ടി20 ലോകകപ്പ് ഫൈനലിൽ ഇന്ത്യ ന്യൂസിലൻഡിനെ എത്ര റൺസിന് തോൽപ്പിച്ചു?'],[['56 runs','56 റൺസ്'],['76 runs','76 റൺസ്'],['96 runs','96 റൺസ്'],['106 runs','106 റൺസ്']],2],
+['news',3,'y',['Who was Player of the Match in the 2026 T20 World Cup final?','2026 ടി20 ലോകകപ്പ് ഫൈനലിലെ പ്ലെയർ ഓഫ് ദ മാച്ച് ആര്?'],[['Sanju Samson','സഞ്ജു സാംസൺ'],['Jasprit Bumrah','ജസ്പ്രീത് ബുംറ'],['Axar Patel','അക്സർ പട്ടേൽ'],['Suryakumar Yadav','സൂര്യകുമാർ യാദവ്']],1],
+['news',3,'y',['Who scored the winning goal in the 2026 World Cup final?','2026 ലോകകപ്പ് ഫൈനലിലെ വിജയഗോൾ നേടിയത് ആര്?'],[['Lamine Yamal','ലമീൻ യമാൽ'],['Rodri','റോഡ്രി'],['Ferran Torres','ഫെറാൻ ടോറസ്'],['Mikel Merino','മിക്കേൽ മെറിനോ']],2],
+['news',3,'ys',['Where was the COP31 climate summit held in November 2026?','2026 നവംബറിലെ COP31 കാലാവസ്ഥാ ഉച്ചകോടി നടന്നത് എവിടെ?'],[['Belém, Brazil','ബെലേം, ബ്രസീൽ'],['Antalya, Türkiye','അന്റാല്യ, തുർക്കി'],['Baku, Azerbaijan','ബാക്കു, അസർബൈജാൻ'],['Dubai, UAE','ദുബായ്, യുഎഇ']],1],
+['news',1,'ys',['Who became Chief Minister of Kerala in May 2026?','2026 മെയ് മാസത്തിൽ കേരള മുഖ്യമന്ത്രിയായി സത്യപ്രതിജ്ഞ ചെയ്തത് ആര്?'],[['Pinarayi Vijayan','പിണറായി വിജയൻ'],['V. D. Satheesan','വി. ഡി. സതീശൻ'],['Ramesh Chennithala','രമേശ് ചെന്നിത്തല'],['Shashi Tharoor','ശശി തരൂർ']],1],
+['news',1,'ys',['Who is the Pope, elected in 2025?','2025-ൽ തിരഞ്ഞെടുക്കപ്പെട്ട മാർപാപ്പ ആര്?'],[['Pope Francis','ഫ്രാൻസിസ് മാർപാപ്പ'],['Pope Leo XIV','ലിയോ പതിനാലാമൻ മാർപാപ്പ'],['Pope Benedict XVI','ബെനഡിക്ട് പതിനാറാമൻ മാർപാപ്പ'],['Pope John Paul III','ജോൺ പോൾ മൂന്നാമൻ മാർപാപ്പ']],1],
+['news',2,'s',['How many medals did India win at the 2026 Commonwealth Games?','2026 കോമൺവെൽത്ത് ഗെയിംസിൽ ഇന്ത്യ എത്ര മെഡലുകൾ നേടി?'],['29','39','49','61'],1],
+['news',3,'ys',['Who won the 2026 Nobel Peace Prize?','2026-ലെ സമാധാന നൊബേൽ നേടിയത് ആര്?'],[['María Corina Machado','മരിയ കൊരീന മച്ചാഡോ'],['Navi Pillay','നവി പിള്ള'],['Narges Mohammadi','നർഗീസ് മുഹമ്മദി'],['Kailash Satyarthi','കൈലാഷ് സത്യാർഥി']],1],
+['news',3,'s',['Who won the 2026 Nobel Prize in Literature?','2026-ലെ സാഹിത്യ നൊബേൽ നേടിയത് ആര്?'],[['Han Kang','ഹാൻ കാങ്'],['Anne Carson','ആൻ കാർസൺ'],['László Krasznahorkai','ലാസ്ലോ ക്രസ്നഹോർകായ്'],['Salman Rushdie','സൽമാൻ റുഷ്ദി']],1],
+['kerala',1,'kys',['What is the capital of Kerala?','കേരളത്തിന്റെ തലസ്ഥാനം ഏത്?'],[['Kochi','കൊച്ചി'],['Kozhikode','കോഴിക്കോട്'],['Thiruvananthapuram','തിരുവനന്തപുരം'],['Thrissur','തൃശ്ശൂർ']],2],
+['kerala',2,'ys',['When was the state of Kerala formed?','കേരള സംസ്ഥാനം രൂപീകൃതമായത് എന്ന്?'],[['15 August 1947','1947 ഓഗസ്റ്റ് 15'],['26 January 1950','1950 ജനുവരി 26'],['1 November 1956','1956 നവംബർ 1'],['1 November 1966','1966 നവംബർ 1']],2],
+['kerala',1,'kys',['How many districts does Kerala have?','കേരളത്തിൽ എത്ര ജില്ലകളുണ്ട്?'],['12','13','14','15'],2],
+['kerala',2,'ys',['Which is the longest river in Kerala?','കേരളത്തിലെ ഏറ്റവും നീളം കൂടിയ നദി ഏത്?'],[['Bharathapuzha','ഭാരതപ്പുഴ'],['Periyar','പെരിയാർ'],['Pamba','പമ്പ'],['Chaliyar','ചാലിയാർ']],1],
+['kerala',2,'kys',['Which is the highest peak in Kerala?','കേരളത്തിലെ ഏറ്റവും ഉയരം കൂടിയ കൊടുമുടി ഏത്?'],[['Anamudi','ആനമുടി'],['Meesapulimala','മീശപ്പുലിമല'],['Agasthyamala','അഗസ്ത്യമല'],['Chembra','ചെമ്പ്ര']],0],
+['kerala',2,'ky',['What is the state bird of Kerala?','കേരളത്തിന്റെ സംസ്ഥാന പക്ഷി ഏത്?'],[['Peacock','മയിൽ'],['Great hornbill','മലമുഴക്കി വേഴാമ്പൽ'],['Kingfisher','പൊന്മാൻ'],['Myna','മൈന']],1],
+['kerala',2,'kys',['What is the state flower of Kerala?','കേരളത്തിന്റെ സംസ്ഥാന പുഷ്പം ഏത്?'],[['Lotus','താമര'],['Jasmine','മുല്ല'],['Kanikkonna (golden shower)','കണിക്കൊന്ന'],['Hibiscus','ചെമ്പരത്തി']],2],
+['kerala',1,'kys',['Which is the harvest festival of Kerala?','കേരളത്തിന്റെ വിളവെടുപ്പ് ഉത്സവം ഏത്?'],[['Pongal','പൊങ്കൽ'],['Onam','ഓണം'],['Bihu','ബിഹു'],['Lohri','ലോഹ്രി']],1],
+['gk',1,'k',['How many continents are there?','ലോകത്ത് എത്ര ഭൂഖണ്ഡങ്ങളുണ്ട്?'],['5','6','7','8'],2],
+['gk',1,'k',['Which is the largest ocean?','ഏറ്റവും വലിയ സമുദ്രം ഏത്?'],[['Atlantic','അറ്റ്ലാന്റിക്'],['Indian','ഇന്ത്യൻ മഹാസമുദ്രം'],['Pacific','പസഫിക് (ശാന്തസമുദ്രം)'],['Arctic','ആർട്ടിക്']],2],
+['gk',1,'k',['How many sides does a hexagon have?','ഷഡ്ഭുജത്തിന് എത്ര വശങ്ങളുണ്ട്?'],['5','6','7','8'],1],
+['gk',1,'ky',['Which planet is called the Red Planet?','‘ചുവന്ന ഗ്രഹം’ എന്നറിയപ്പെടുന്നത് ഏത്?'],[['Venus','ശുക്രൻ'],['Mars','ചൊവ്വ'],['Jupiter','വ്യാഴം'],['Saturn','ശനി']],1],
+['gk',2,'ys',['How many minutes are there in a day?','ഒരു ദിവസത്തിൽ എത്ര മിനിറ്റുകളുണ്ട്?'],['1,240','1,440','1,340','1,540'],1],
+['gk',2,'kys',['What is the hardest natural substance?','പ്രകൃതിയിലെ ഏറ്റവും കാഠിന്യമുള്ള വസ്തു ഏത്?'],[['Iron','ഇരുമ്പ്'],['Gold','സ്വർണം'],['Diamond','വജ്രം'],['Quartz','ക്വാർട്സ്']],2],
+['gk',1,'k',['Which is the fastest land animal?','കരയിലെ ഏറ്റവും വേഗമേറിയ മൃഗം ഏത്?'],[['Lion','സിംഹം'],['Cheetah','ചീറ്റപ്പുലി'],['Horse','കുതിര'],['Tiger','കടുവ']],1],
+['gk',1,'kys',['What is the national animal of India?','ഇന്ത്യയുടെ ദേശീയ മൃഗം ഏത്?'],[['Lion','സിംഹം'],['Elephant','ആന'],['Tiger','കടുവ'],['Peacock','മയിൽ']],2],
+['sci',2,'ys',['What is the chemical symbol for gold?','സ്വർണത്തിന്റെ രാസപ്രതീകം ഏത്?'],['Ag','Au','Gd','Go'],1],
+['sci',1,'ky',['Which gas do plants absorb from the air?','സസ്യങ്ങൾ അന്തരീക്ഷത്തിൽ നിന്ന് വലിച്ചെടുക്കുന്ന വാതകം ഏത്?'],[['Oxygen','ഓക്സിജൻ'],['Nitrogen','നൈട്രജൻ'],['Carbon dioxide','കാർബൺ ഡൈഓക്സൈഡ്'],['Hydrogen','ഹൈഡ്രജൻ']],2],
+['sci',2,'y',['Which part is called the powerhouse of the cell?','കോശത്തിന്റെ ‘ഊർജനിലയം’ എന്നറിയപ്പെടുന്നത് ഏത്?'],[['Nucleus','മർമ്മം'],['Mitochondria','മൈറ്റോകോൺഡ്രിയ'],['Ribosome','റൈബോസോം'],['Cell wall','കോശഭിത്തി']],1],
+['sci',1,'kys',['At what temperature does water boil at sea level?','സമുദ്രനിരപ്പിൽ ജലം തിളയ്ക്കുന്ന താപനില?'],['90 °C','100 °C','110 °C','120 °C'],1],
+['sci',2,'ys',['Which element has atomic number 1?','അറ്റോമിക നമ്പർ 1 ഉള്ള മൂലകം ഏത്?'],[['Helium','ഹീലിയം'],['Hydrogen','ഹൈഡ്രജൻ'],['Oxygen','ഓക്സിജൻ'],['Carbon','കാർബൺ']],1],
+['sci',2,'ky',['Which planet is closest to the Sun?','സൂര്യനോട് ഏറ്റവും അടുത്ത ഗ്രഹം ഏത്?'],[['Venus','ശുക്രൻ'],['Earth','ഭൂമി'],['Mercury','ബുധൻ'],['Mars','ചൊവ്വ']],2],
+['sci',3,'ys',['How many bones are in an adult human body?','പ്രായപൂർത്തിയായ മനുഷ്യശരീരത്തിൽ എത്ര അസ്ഥികളുണ്ട്?'],['186','206','226','246'],1],
+['sci',3,'ys',['Roughly how fast does light travel?','പ്രകാശത്തിന്റെ വേഗത ഏകദേശം എത്ര?'],['3,000 km/s','30,000 km/s','300,000 km/s','3,000,000 km/s'],2],
+['his',1,'kys',['Who was the first person to walk on the Moon?','ചന്ദ്രനിൽ ആദ്യമായി കാലുകുത്തിയ വ്യക്തി ആര്?'],[['Yuri Gagarin','യൂറി ഗഗാറിൻ'],['Neil Armstrong','നീൽ ആംസ്ട്രോങ്'],['Buzz Aldrin','ബസ് ആൽഡ്രിൻ'],['Rakesh Sharma','രാകേഷ് ശർമ']],1],
+['his',1,'kys',['In which year did India gain independence?','ഇന്ത്യയ്ക്ക് സ്വാതന്ത്ര്യം ലഭിച്ച വർഷം?'],['1942','1945','1947','1950'],2],
+['his',1,'kys',['Who was the first Prime Minister of India?','ഇന്ത്യയുടെ ആദ്യ പ്രധാനമന്ത്രി ആര്?'],[['Mahatma Gandhi','മഹാത്മാ ഗാന്ധി'],['Jawaharlal Nehru','ജവഹർലാൽ നെഹ്റു'],['Sardar Patel','സർദാർ പട്ടേൽ'],['Rajendra Prasad','രാജേന്ദ്ര പ്രസാദ്']],1],
+['his',2,'ys',['Who painted the Mona Lisa?','മൊണാലിസ വരച്ചത് ആര്?'],[['Michelangelo','മൈക്കലാഞ്ചലോ'],['Leonardo da Vinci','ലിയനാർഡോ ഡാവിഞ്ചി'],['Raphael','റാഫേൽ'],['Pablo Picasso','പാബ്ലോ പിക്കാസോ']],1],
+['his',3,'ys',['In which year did the Titanic sink?','ടൈറ്റാനിക് കപ്പൽ മുങ്ങിയ വർഷം?'],['1905','1912','1918','1921'],1],
+['his',2,'ys',['In which year did World War II end?','രണ്ടാം ലോകമഹായുദ്ധം അവസാനിച്ച വർഷം?'],['1939','1942','1945','1948'],2],
+['his',2,'ys',['Where did Vasco da Gama land in Kerala in 1498?','1498-ൽ വാസ്കോ ഡ ഗാമ കേരളത്തിൽ കപ്പലിറങ്ങിയത് എവിടെ?'],[['Kochi','കൊച്ചി'],['Kappad','കാപ്പാട്'],['Kollam','കൊല്ലം'],['Kannur','കണ്ണൂർ']],1],
+['his',3,'ys',['In which year did the Berlin Wall fall?','ബെർലിൻ മതിൽ തകർന്ന വർഷം?'],['1985','1989','1991','1993'],1],
+['geo',2,'ys',['What is the capital of Australia?','ഓസ്ട്രേലിയയുടെ തലസ്ഥാനം ഏത്?'],[['Sydney','സിഡ്നി'],['Melbourne','മെൽബൺ'],['Canberra','കാൻബെറ'],['Perth','പെർത്ത്']],2],
+['geo',1,'ky',['Which is the highest mountain in the world?','ലോകത്തിലെ ഏറ്റവും ഉയരം കൂടിയ കൊടുമുടി ഏത്?'],[['K2','കെ2'],['Mount Everest','എവറസ്റ്റ്'],['Kangchenjunga','കാഞ്ചൻജംഗ'],['Makalu','മകാലു']],1],
+['geo',2,'kys',['Which is the largest country by area?','വിസ്തീർണത്തിൽ ഏറ്റവും വലിയ രാജ്യം ഏത്?'],[['Canada','കാനഡ'],['China','ചൈന'],['USA','അമേരിക്ക'],['Russia','റഷ്യ']],3],
+['geo',1,'k',['On which continent is the Sahara Desert?','സഹാറ മരുഭൂമി ഏത് ഭൂഖണ്ഡത്തിലാണ്?'],[['Asia','ഏഷ്യ'],['Africa','ആഫ്രിക്ക'],['Australia','ഓസ്ട്രേലിയ'],['South America','തെക്കേ അമേരിക്ക']],1],
+['geo',3,'ys',['What is the capital of Canada?','കാനഡയുടെ തലസ്ഥാനം ഏത്?'],[['Toronto','ടൊറന്റോ'],['Vancouver','വാൻകൂവർ'],['Ottawa','ഒട്ടാവ'],['Montreal','മോൺട്രിയൽ']],2],
+['geo',2,'ys',['Which is the smallest country in the world?','ലോകത്തിലെ ഏറ്റവും ചെറിയ രാജ്യം ഏത്?'],[['Monaco','മൊണാക്കോ'],['Vatican City','വത്തിക്കാൻ സിറ്റി'],['Malta','മാൾട്ട'],['San Marino','സാൻ മറീനോ']],1],
+['geo',2,'ys',['Which country has the largest population?','ലോകത്ത് ഏറ്റവും കൂടുതൽ ജനസംഖ്യയുള്ള രാജ്യം ഏത്?'],[['China','ചൈന'],['India','ഇന്ത്യ'],['USA','അമേരിക്ക'],['Indonesia','ഇന്തോനേഷ്യ']],1],
+['geo',1,'ky',['What is the capital of Japan?','ജപ്പാന്റെ തലസ്ഥാനം ഏത്?'],[['Kyoto','ക്യോട്ടോ'],['Osaka','ഒസാക്ക'],['Tokyo','ടോക്കിയോ'],['Hiroshima','ഹിരോഷിമ']],2],
+['comp',1,'ys',['What does CPU stand for?','CPU എന്നതിന്റെ പൂർണരൂപം എന്ത്?'],['Central Processing Unit','Computer Personal Unit','Central Program Utility','Control Processing Unit'],0],
+['comp',2,'ys',['How many bits make one byte?','ഒരു ബൈറ്റിൽ എത്ര ബിറ്റുകളുണ്ട്?'],['4','8','16','32'],1],
+['comp',2,'y',['What does HTML stand for?','HTML എന്നതിന്റെ പൂർണരൂപം എന്ത്?'],['HyperText Markup Language','High Tech Modern Language','HyperTool Making Language','Home Text Markup Link'],0],
+['comp',3,'y',['Which of these is NOT a programming language?','താഴെ പറയുന്നവയിൽ പ്രോഗ്രാമിങ് ഭാഷ അല്ലാത്തത് ഏത്?'],['Python','Java','HTTP','C++'],2],
+['comp',3,'y',['How is the number 5 written in binary?','5 എന്ന സംഖ്യ ബൈനറിയിൽ എങ്ങനെ എഴുതാം?'],['100','101','110','111'],1],
+['comp',1,'kys',['Which keyboard shortcut copies selected text (Windows)?','തിരഞ്ഞെടുത്ത ടെക്സ്റ്റ് കോപ്പി ചെയ്യാനുള്ള കീബോർഡ് ഷോർട്ട്കട്ട് (Windows)?'],['Ctrl + V','Ctrl + X','Ctrl + C','Ctrl + Z'],2],
+['comp',2,'ys',['What does RAM stand for?','RAM എന്നതിന്റെ പൂർണരൂപം എന്ത്?'],['Read Access Memory','Random Access Memory','Rapid Action Memory','Run All Memory'],1],
+['comp',1,'ys',['Who co-founded Microsoft?','മൈക്രോസോഫ്റ്റിന്റെ സഹസ്ഥാപകൻ ആര്?'],[['Steve Jobs','സ്റ്റീവ് ജോബ്സ്'],['Bill Gates','ബിൽ ഗേറ്റ്സ്'],['Larry Page','ലാറി പേജ്'],['Mark Zuckerberg','മാർക്ക് സക്കർബർഗ്']],1],
+];
+const bi=v=>v==null?{en:'',ml:''}:typeof v==='string'?{en:v,ml:v}:Array.isArray(v)?{en:v[0],ml:v[1]}:{en:String(v.en||''),ml:String(v.ml||'')};
+const BUILT=BANK.map((r,i)=>({id:'b'+i,c:r[0],l:r[1],g:r[2],q:bi(r[3]),o:r[4].map(bi),a:r[5],book:r[6]||'',ch:r[7]||0,les:r[8]||'',vs:r[9]||''}));
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const ls={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{v==null?localStorage.removeItem(k):localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+const MAX=100,PTS=[0,10,15,20];
+
+const st={lang:ls.get('qz-lang','both'),me:ls.get('qz-me',null),view:'login',mtab:'control',scores:{},players:[],results:null,count:null,info:ls.get('qz-info',{name:'',venue:'',date:'',time:''}),masters:{},f:{cat:'bible',books:[],c1:'',c2:'',les:[],lvl:0,age:'a',n:10,time:20},bank:[],live:null,players:[],uid:null,db:null,user:null,canEdit:false,ready:false,cred:undefined,game:null,msg:''};
+const app=document.getElementById('app');
+const ui=()=>T[st.lang==='ml'?'ml':'en'];
+const pick=o=>{o=bi(o);return (st.lang==='ml'?o.ml||o.en:o.en||o.ml)||''};
+const show=o=>{o=bi(o);if(st.lang!=='both'||!o.en||!o.ml||o.en===o.ml)return esc(pick(o));return esc(o.en)+'<span class="s" lang="ml">'+esc(o.ml)+'</span>'};
+const two=(en,ml)=>st.lang==='ml'?ml:st.lang==='both'?(en===ml?en:en+' · '+ml):en;
+const catName=c=>{const r=CATS.find(x=>x[0]===c);return r?two(r[1],r[2]):c};
+const bookName=b=>{const r=BOOKS.find(x=>x[0]===b);return r?two(r[0],r[1]):b};
+const ref=q=>!q.book?'':q.book==='General'?bookName('General'):bookName(q.book)+(q.ch?' '+q.ch+(q.vs?':'+q.vs:''):'');
+const lesName=b=>{const r=LESSONS.find(x=>x[0]===b);return r?two(r[0],r[1]):b};
+let poolSrc='all';const allQs=()=>(poolSrc==='bank'?[]:BUILT).concat(st.bank);
+/* ---------- filtering ---------- */
+function pool(f){
+  poolSrc=f.src||'all';
+  return allQs().filter(q=>(f.cat==='mix'||q.c===f.cat)&&(!f.lvl||q.l===f.lvl)&&(f.age==='a'||String(q.g).includes(f.age))
+   &&(f.cat!=='bible'||((!f.books.length||f.books.includes(q.book))&&(!f.les.length||f.les.includes(q.les))
+   &&(f.books.length!==1||((!f.c1||q.ch>=+f.c1)&&(!f.c2||q.ch<=+f.c2))))));
+}
+function filtersHTML(f,live){
+  const t=ui(),srcH=live?`<div class="field"><span class="lab">${t.srcL}</span><div class="chips"><button data-f="src" data-v="all" aria-pressed="${f.src!=='bank'}">${t.srcAll}</button><button data-f="src" data-v="bank" aria-pressed="${f.src==='bank'}">${t.srcBank}</button></div><p class="small">${t.srcNote}</p></div>`:'',bib=allQs().filter(q=>q.c==='bible');
+  const bks=BOOKS.map(b=>b[0]).filter(b=>bib.some(q=>q.book===b)).concat([...new Set(bib.map(q=>q.book))].filter(b=>b&&!BOOKS.some(x=>x[0]===b)));
+  const les=LESSONS.map(l=>l[0]).filter(l=>bib.some(q=>q.les===l)).concat([...new Set(bib.map(q=>q.les))].filter(l=>l&&!LESSONS.some(x=>x[0]===l)));
+  const cnt=b=>bib.filter(q=>q.book===b).length,n=pool(f).length;
+  return `${srcH}<div class="field"><span class="lab">${t.cat}</span><div class="chips">${CATS.map(c=>`<button data-f="cat" data-v="${c[0]}" aria-pressed="${f.cat===c[0]}">${esc(catName(c[0]))}</button>`).join('')}</div></div>
+  ${f.cat==='bible'?`<div class="field"><span class="lab">${t.books}</span><div class="chips"><button data-f="books" data-v="" aria-pressed="${!f.books.length}">${t.all}</button>${bks.map(b=>`<button data-f="books" data-v="${esc(b)}" aria-pressed="${f.books.includes(b)}">${esc(bookName(b))} <small>(${cnt(b)})</small></button>`).join('')}</div></div>
+   <div class="field"><span class="lab">${t.portion}</span>${f.books.length===1&&f.books[0]!=='General'?`<div class="row2"><label>${t.from}<input type="number" min="1" id="c1" value="${esc(f.c1)}"></label><label>${t.to}<input type="number" min="1" id="c2" value="${esc(f.c2)}"></label></div>`:`<p class="small">${t.portionHint}</p>`}</div>
+   <p class="small">📖 ${t.bibleSrc}</p><div class="field"><span class="lab">${t.lessons}</span><div class="chips"><button data-f="les" data-v="" aria-pressed="${!f.les.length}">${t.all}</button>${les.map(l=>`<button data-f="les" data-v="${esc(l)}" aria-pressed="${f.les.includes(l)}">${esc(lesName(l))}</button>`).join('')}</div></div>`:''}
+  <div class="field"><span class="lab">${t.level}</span><div class="chips">${t.lv.map((x,i)=>`<button data-f="lvl" data-v="${i}" aria-pressed="${f.lvl===i}">${x}</button>`).join('')}</div></div>
+  <div class="field"><span class="lab">${t.age}</span><div class="chips">${['a','k','y','s'].map(a=>`<button data-f="age" data-v="${a}" aria-pressed="${f.age===a}">${t.ag[a]}</button>`).join('')}</div></div>
+  <div class="field"><span class="lab">${t.num}</span><div class="chips">${[5,10,15,20,25,30].map(x=>`<button data-f="n" data-v="${x}" aria-pressed="${f.n===x}">${x}</button>`).join('')}</div></div>
+  <div class="field"><span class="lab">${t.time}</span><div class="chips">${[0,10,20,30,45].map(x=>`<button data-f="time" data-v="${x}" aria-pressed="${f.time===x}">${x?x+t.sec:t.off}</button>`).join('')}<label style="display:flex;gap:8px;align-items:center">${t.custom_s}<input type="number" id="tcustom" min="5" max="600" step="1" value="${[0,10,20,30,45].includes(f.time)?'':f.time}" style="width:110px"></label></div></div>
+  <p><span class="pill" id="mcount">${n} ${t.match}</span>${n&&n<f.n?` <span class="small">→ ${n}</span>`:''}</p>`;
+}
+function setF(k,v){const f=st.f;
+  if(k==='books'||k==='les'){if(!v)f[k]=[];else f[k]=f[k].includes(v)?f[k].filter(x=>x!==v):f[k].concat(v);if(k==='books'){f.c1='';f.c2=''}}
+  else f[k]=(k==='cat'||k==='age'||k==='src')?v:+v;
+}
+
+/* ---------- header ---------- */
+function drawTop(){
+  document.documentElement.lang=st.lang==='ml'?'ml':'en';
+  document.body.classList.toggle('big',st.f.age==='s'&&st.view!=='master');
+  document.getElementById('langSeg').innerHTML=LANGS.map(([id,n])=>`<button data-lang="${id}" aria-pressed="${st.lang===id}">${n}</button>`).join('');
+  const t=ui(),me=st.me;
+  document.getElementById('who').innerHTML=me?`<span>${me.role==='sa'?'★★ '+esc(me.id)+' · '+t.sa:me.role==='m'?'★ '+esc(me.id):esc(me.name)}</span><button data-act="logout">${t.logout}</button>`:st.view==='login'?`<button data-act="mlogin" aria-expanded="${!!st.showM}">★ ${t.loginBtn}</button>`:'';
+}
+
+/* ================== Netlify version: talks to /api (Netlify Functions + Blobs) ================== */
+Object.assign(T.en,{setupSA:'First-time setup: create the superadmin account. You need the SETUP_CODE that you set in Netlify (Site settings → Environment variables).',setupCode:'Setup code',editNote:'Quiz masters sign in with the ID and password you set here.',ownerOnly:'Only the superadmin can do this.',dupe:'Keep this page open — the quiz starts automatically.',netErr:'Connection problem — retrying…',pwHint:'Passwords need at least 6 characters.',full:'This quiz is full (100 participants).'});
+Object.assign(T.ml,{setupSA:'ആദ്യ സജ്ജീകരണം: സൂപ്പർ അഡ്മിൻ അക്കൗണ്ട് സൃഷ്ടിക്കുക. Netlify-യിൽ (Site settings → Environment variables) നൽകിയ SETUP_CODE ആവശ്യമാണ്.',setupCode:'സജ്ജീകരണ കോഡ്',editNote:'ഇവിടെ നൽകുന്ന ഐഡിയും പാസ്‌വേഡും ഉപയോഗിച്ച് ക്വിസ് മാസ്റ്റർമാർ സൈൻ ഇൻ ചെയ്യും.',ownerOnly:'സൂപ്പർ അഡ്മിന് മാത്രമേ ഇത് ചെയ്യാൻ കഴിയൂ.',dupe:'ഈ പേജ് തുറന്നു വയ്ക്കുക — ക്വിസ് സ്വയം ആരംഭിക്കും.',netErr:'കണക്ഷൻ പ്രശ്നം — വീണ്ടും ശ്രമിക്കുന്നു…',pwHint:'പാസ്‌വേഡിന് കുറഞ്ഞത് 6 അക്ഷരം വേണം.',full:'ഈ ക്വിസിൽ 100 പേർ നിറഞ്ഞു.'});
+
+const str=(v,n)=>String(v??'').slice(0,n);
+function shuffle(a){a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+const fmtT=ms=>{ms=+ms||0;const s=ms/1000;if(s<60)return s.toFixed(1)+' s';const m=Math.floor(s/60);return m+':'+String(Math.floor(s%60)).padStart(2,'0')+' min'};
+const nowS=()=>Date.now()+(st.skew||0);          // server-synchronised clock
+
+/* ---------- API ---------- */
+async function api(action,data={}){
+  const body=Object.assign({action},data);
+  if(st.mtok&&body.token===undefined)body.token=st.mtok;
+  if(st.p&&body.pid===undefined){body.pid=st.p.pid;body.tok=st.p.tok}
+  const r=await fetch('/api',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)});
+  let j={};try{j=await r.json()}catch(e){}
+  if(!r.ok){const e=new Error(j.error||('Error '+r.status));e.status=r.status;throw e}
+  return j;
+}
+const errText=e=>String(e&&e.message||e);
+
+/* ---------- polling ---------- */
+let pollT=null,polling=false,lastSig='',lastBoard='';
+async function poll(){
+  if(polling)return;polling=true;
+  try{
+    const j=await api('state');st.online=true;
+    st.skew=(j.now||Date.now())-Date.now();st.setup=!!j.setup;
+    st.live=j.live||{status:'idle'};st.results=j.results||null;st.meState=j.me||null;
+    const sig=JSON.stringify([st.live,st.results?st.results.length:0]);
+    const changed=sig!==lastSig;lastSig=sig;
+    if(st.me&&st.me.role!=='p'&&st.view==='master'){
+      if(st.mtab==='control'){try{const b=await api('board');const bs=JSON.stringify(b);if(bs!==lastBoard){lastBoard=bs;st.players=b.players||[];st.lobby=b.lobby||0;if(!changed)liveBoard()}}catch(e){if(e.status===401)return sessionLost(e)}}
+      if(changed&&st.mtab==='control'&&!typing())render();
+    }else if(st.me&&st.me.role==='p'){syncPart(changed)}
+    else if(changed&&st.view==='login')render();
+  }catch(e){st.online=false}
+  finally{polling=false;netBar()}
+}
+const typing=()=>{const a=document.activeElement;return a&&/input|textarea|select/i.test(a.tagName)&&app.contains(a)};
+function netBar(){let b=document.getElementById('net');if(!b){b=document.createElement('div');b.id='net';b.className='netbar';document.body.appendChild(b)}b.textContent=st.online===false?'⚠ '+ui().netErr:'';b.hidden=st.online!==false}
+function startPolling(){if(!pollT)pollT=setInterval(poll,2000);poll()}
+function sessionLost(e){st.mtok=null;ls.set('qz-mtok',null);st.me=null;ls.set('qz-me',null);st.view='login';st.showM=true;st.msg=errText(e);render()}
+
+/* ---------- countdown / quiz details ---------- */
+const when=L=>{if(L&&L.startAt)return new Date(L.startAt);if(!L||!L.date)return null;const d=new Date(L.date+'T'+(L.time||'00:00'));return isNaN(d)?null:d};
+const fmtWhen=L=>{const d=when(L);if(!d)return '';const loc=st.lang==='ml'?'ml-IN':'en-IN';return d.toLocaleDateString(loc,{weekday:'long',day:'numeric',month:'long',year:'numeric'})+(L.time||L.startAt?' · '+d.toLocaleTimeString(loc,{hour:'numeric',minute:'2-digit'}):'')};
+function infoHTML(L,big){
+  if(!L||!L.name)return '';const w=fmtWhen(L);
+  return `<div class="info${big?' big':''}"><h2>${esc(L.name)}</h2>${L.venue?`<p>📍 ${esc(L.venue)}</p>`:''}${w?`<p>🗓 ${esc(w)}</p>`:''}</div>`;
+}
+let cdT=null;
+function tickCd(){const el=document.getElementById('cd');if(!el){clearInterval(cdT);cdT=null;return}const d=when(st.live),t=ui();if(!d){el.textContent='';return}
+  const s=Math.ceil((d-nowS())/1000);el.classList.toggle('final',s>0&&s<=10);
+  if(s<=0){el.textContent='⏳ '+t.soon;if(st.live&&st.live.startAt&&st.live.total){clearInterval(cdT);cdT=null;setTimeout(poll,300)}return}
+  if(s<=10){el.textContent=String(s);return}
+  const dd=Math.floor(s/86400),h=Math.floor(s%86400/3600),m=Math.floor(s%3600/60),sec=s%60;
+  el.textContent=t.startsIn+': '+(dd?dd+'d ':'')+String(h).padStart(2,'0')+':'+String(m).padStart(2,'0')+':'+String(sec).padStart(2,'0')}
+function boardHTML(list){
+  const t=ui();
+  return `<table><thead><tr><th class="n">${t.rank}</th><th>${t.nm}</th><th class="n">${t.correct}</th><th class="n">${t.prog}</th><th class="n">${t.tcol}</th><th class="n">${t.score}</th></tr></thead><tbody>
+  ${list.map((p,i)=>`<tr class="${p.me?'me':''}"><td class="n">${i+1}</td><td>${esc(str(p.name,40))}${p.done?' ✓':''}</td><td class="n">${+p.correct||0}</td><td class="n">${+p.answered||0}/${+p.total||0}</td><td class="n">${fmtT(p.tms)}</td><td class="n">${+p.score||0}</td></tr>`).join('')}</tbody></table><p class="small">${t.tieNote}</p>`;
+}
+
+/* ---------- login ---------- */
+function login(){
+  const t=ui(),S=st.setup;
+  app.innerHTML=`${st.showM?`<form class="card mini" id="mf"><div class="mh"><strong>★ ${S?t.sa:t.sa+' / '+t.master}</strong><button type="button" class="x" data-act="mlogin" aria-label="Close">✕</button></div>
+    <p class="small" style="margin:0 0 8px">${S?t.setupSA:t.signHint}</p>
+    <div class="mrow">${S?`<input type="password" id="mc" placeholder="${t.setupCode}" aria-label="${t.setupCode}" autocomplete="off" required>`:''}<input type="text" id="mi" placeholder="${t.uid}" aria-label="${t.uid}" autocomplete="username" required>
+    <input type="password" id="mp" placeholder="${t.pw}" aria-label="${t.pw}" autocomplete="${S?'new-password':'current-password'}" required minlength="6">
+    <button class="btn" type="submit">${S?t.createSA:t.signin}</button></div><p class="msg err" id="mmsg" style="margin:6px 0 0">${esc(st.msg)}</p></form>`:''}
+  <form class="card join" id="pf"><h2 style="font-size:clamp(28px,5vw,38px)">${t.join}</h2><p class="small" style="margin:8px 0 16px">${t.partHint}</p>
+    <label for="pn" style="font-weight:600">${t.name}</label>
+    <div class="mrow" style="margin-top:8px"><input type="text" id="pn" maxlength="40" autocomplete="name" required style="font-size:20px"><button class="btn gold" type="submit">${t.join} →</button></div>
+    <p class="msg err" id="pmsg" style="margin:8px 0 0"></p>
+    <div class="foot" style="justify-content:flex-start"><button type="button" class="btn ghost" data-act="solo">${t.practice}</button></div></form>`;
+  if(!st.showM){const n=document.getElementById('pn');n&&n.focus()}else{const m=document.getElementById(S?'mc':'mi');m&&m.focus()}
+  st.msg='';
+}
+async function masterLogin(id,pw,code){
+  try{
+    const j=st.setup?await api('setup',{code,id,pw,token:''}):await api('login',{id,pw,token:''});
+    if(j.setup){st.setup=true;st.showM=true;return render()}
+    st.mtok=j.token;ls.set('qz-mtok',j.token);st.me={role:j.role,id:j.id};ls.set('qz-me',st.me);st.setup=false;st.showM=false;st.view='master';st.mtab='control';
+    loadBank();render();startPolling();
+  }catch(e){st.msg=errText(e);st.showM=true;render()}
+}
+async function joinAs(name){
+  try{const j=await api('join',{name});st.p={pid:j.pid,tok:j.tok};ls.set('qz-p',st.p);st.me={role:'p',name:j.name};ls.set('qz-me',st.me);st.view='wait';render();startPolling()}
+  catch(e){const m=document.getElementById('pmsg');if(m)m.textContent=errText(e)}
+}
+
+/* ---------- participant: live flow (server serves one question at a time) ---------- */
+let lg=null;          // live game: {q,index,total,qsec,left,sel,picked,res,done}
+let ltimer=null;const lstop=()=>{clearInterval(ltimer);ltimer=null};
+function syncPart(changed){
+  const S=st.live.status;
+  if(S==='running'){if(st.view!=='lplay'&&!loadingQ&&!(st.view==='lres'&&lg&&lg.done&&lg.runId===st.live.runId))loadNext();else if(st.view==='lres'&&changed)render();return}
+  if(S==='ended'){lstop();if(st.view!=='lres'){st.view='lres';render()}if(changed){st.review=null;if(st.live.published)loadReview();else render()}return}
+  lstop();lg=null;if(st.view!=='wait'||changed){st.view='wait';render()}
+}
+let loadingQ=false;
+async function loadNext(){
+  if(loadingQ)return;loadingQ=true;
+  try{
+    const j=await api('next');
+    if(j.wait){st.view='wait';render();return}
+    if(j.full){app.innerHTML=`<div class="card"><p>${ui().full}</p></div>`;st.view='full';return}
+    if(j.done){lg={done:true,runId:st.live.runId};st.view='lres';render();return}
+    lg={q:j.q,index:j.index,total:j.total,qsec:j.qsec,left:j.left,sel:null,picked:null,res:null,runId:st.live.runId,name:j.name,venue:j.venue};
+    st.view='lplay';render();lstop();
+    if(lg.qsec)ltimer=setInterval(()=>{lg.left--;const b=document.getElementById('tb');if(b){b.firstElementChild.style.width=Math.max(0,lg.left/lg.qsec*100)+'%';b.classList.toggle('low',lg.left<=5);document.getElementById('tl').textContent=Math.max(0,lg.left)+ui().sec}if(lg.left<=0)liveAnswer(lg.sel!=null?lg.sel:-1)},1000);
+  }catch(e){if(e.status===401){lg=null;st.p=null;ls.set('qz-p',null);st.me=null;ls.set('qz-me',null);st.view='login';render()}}
+  finally{loadingQ=false}
+}
+async function liveAnswer(pick){
+  if(!lg||lg.picked!==null||lg.sending)return;lg.sending=true;lstop();
+  try{const j=await api('answer',{qid:lg.q.id,pick});lg.picked=pick;lg.res=pick===-2?'skip':!!j.correct;lg.last=j.done}
+  catch(e){lg.picked=pick;lg.res=false;lg.err=errText(e)}
+  finally{lg.sending=false;render()}
+}
+function lplayV(){
+  const t=ui(),g=lg,q=g.q,done=g.picked!==null,res=g.res;let fb='';
+  if(done){
+    if(res==='skip')fb=`<div class="fb bad">${t.skipped}</div>`;
+    else fb=`<div class="thumb ${res?'up':'down'}"><span class="ic" role="img" aria-label="${res?t.thumbUp:t.thumbDown}">${res?'👍':'👎'}</span><span>${g.picked===-1?t.timeup+' · ':''}${res?t.thumbUp:t.thumbDown}</span></div>`;
+  }else if(g.sel!=null){fb=`<div class="confirm"><span>${t.confirmQ} <b>${'ABCD'[g.sel]}</b></span><span class="l"><button class="btn ghost" data-act="change">${t.change}</button><button class="btn gold" data-act="lconfirm" id="cf">✔ ${t.confirm}</button></span></div>`}
+  app.innerHTML=`<div class="card">
+   ${g.name?`<p class="small" style="margin:0 0 8px;font-weight:600">${esc(g.name)}${g.venue?' · '+esc(g.venue):''}</p>`:''}
+   <div class="top"><span><span class="pill live">${t.live}</span> ${t.q} ${g.index+1} ${t.of} ${g.total}</span><span class="pts">${t.answeredN}: ${g.index+(done?1:0)}/${g.total}</span></div>
+   <div class="bar"><i style="width:${(g.index+(done?1:0))/g.total*100}%"></i></div>
+   ${g.qsec?`<div class="bar time${g.left<=5?' low':''}" id="tb"><i style="width:${Math.max(0,g.left/g.qsec*100)}%"></i></div><div class="small" id="tl" style="text-align:end">${Math.max(0,g.left)}${t.sec}</div>`:''}
+   <p class="small" style="margin:10px 0 0">${t.lv[q.l]||''}${q.book?' · 📖 '+esc(ref(q)):''}</p>
+   <h2 class="qtext">${show(q.q)}</h2>
+   <div class="opts">${q.o.map((o,i)=>{let c='';if(done){if(i===g.picked)c=res?'ok':'bad'}else if(i===g.sel)c='sel';return`<button class="opt ${c}" data-lopt="${i}" ${done?'disabled':''} aria-pressed="${i===g.sel}"><b data-k="${'ABCD'[i]}">${'ABCD'[i]}</b><span>${show(o)}</span></button>`}).join('')}</div>
+   ${fb}
+   <div class="foot"><div class="l">${done?'':`<button class="btn ghost" data-act="lskip">${t.skip}</button>`}</div>
+   ${done?`<button class="btn" data-act="lnext" id="nx">${g.index+1>=g.total?t.results:t.next} →</button>`:`<span class="small">${t.keys}</span>`}</div></div>`;
+  if(done)document.getElementById('nx').focus();else if(g.sel!=null)document.getElementById('cf').focus();
+}
+async function loadReview(){try{st.review=await api('review')}catch(e){st.review=null}render()}
+function lresV(){
+  const t=ui(),L=st.live,R=st.review;
+  if(L.status==='ended'&&L.published&&R&&!R.pending){
+    const me=R.me;
+    const top=me?`<div class="card" style="text-align:center">${infoHTML(L)}<hr style="border:0;border-top:1px solid var(--line);margin:16px 0">
+      <div class="score">${me.score}</div><div class="small">${t.pts}</div>
+      <div class="stats"><div><strong>${me.correct}/${me.total}</strong>${t.correct}</div><div><strong>${me.rank}/${me.of}</strong>${t.rank}</div><div><strong>${fmtT(me.tms)}</strong>${t.ttotal}</div></div><p>${t.ended}</p></div>`
+      :`<div class="card">${infoHTML(L)}<p>${t.ended}</p></div>`;
+    const rows=(R.rows||[]).map((r,i)=>Object.assign({},r,{me:me&&i+1===me.rank}));
+    app.innerHTML=top+`<div class="card"><h3 style="margin-bottom:10px">${t.board}</h3>${boardHTML(rows)}</div>`+
+      (R.items?`<div class="card"><h3>${t.review}</h3><ol class="rev">${R.items.map(l=>{const r=l.p===l.a;return`<li><strong>${show(l.q)}</strong><div class="${r?'c':'y'}">${t.yours}: ${l.p===-2?t.skipped:l.p<0?t.noans:esc(pick(l.o[l.p]))} ${r?'✓':'✗'} <span class="small">· ${t.took}: ${fmtT(l.ms)}</span></div>${r?'':`<div class="c">${t.ans}: ${esc(pick(l.o[l.a]))}</div>`}</li>`}).join('')}</ol></div>`:'');
+    return;
+  }
+  const m=st.meState,ended=L.status==='ended';
+  app.innerHTML=`<div class="card" style="text-align:center">${infoHTML(L)}<hr style="border:0;border-top:1px solid var(--line);margin:16px 0">
+   <h2 style="font-size:clamp(26px,5vw,36px)">✅ ${t.answeredN}: ${m?m.answered:'–'}/${m?m.total:(L.total||'–')}</h2><p>⏳ ${ended?t.awaitApp:t.subm}</p></div>`;
+}
+function waitV(){
+  const t=ui(),L=st.live&&st.live.status==='scheduled'?st.live:null;
+  app.innerHTML=`${L?`<div class="card" style="text-align:center">${infoHTML(L,true)}<p class="cd" id="cd"></p></div>`:''}<div class="card" style="text-align:center"><h2 style="font-size:clamp(26px,5vw,36px)">${t.hello}, ${esc(st.me.name)}!</h2><p style="font-size:20px;margin:18px 0">⏳ ${t.waiting}</p><p class="small">${t.dupe}</p></div>`;
+  if(L){tickCd();if(!cdT)cdT=setInterval(tickCd,1000)}
+}
+
+/* ---------- practice (solo, offline, built-in questions) ---------- */
+let timer=null;const stop=()=>{clearInterval(timer);timer=null};
+function newGame(qs,time){return{qs,time,i:0,score:0,streak:0,best:0,log:[],ff:true,skip:true,picked:null,sel:null,hidden:[],left:time,fin:false,tms:0,qStart:0}}
+function nextQ(){const g=st.game;g.picked=null;g.sel=null;g.hidden=[];g.left=g.time;render();stop();g.qStart=Date.now();
+  if(g.time)timer=setInterval(()=>{g.left--;const b=document.getElementById('tb');if(b){b.firstElementChild.style.width=(g.left/g.time*100)+'%';b.classList.toggle('low',g.left<=5);document.getElementById('tl').textContent=g.left+ui().sec}if(g.left<=0)answer(g.sel!=null?g.sel:-1)},1000)}
+function playV(){
+  const t=ui(),g=st.game,q=g.qs[g.i],done=g.picked!==null,last=g.i===g.qs.length-1;
+  const res=done?(g.picked===-2?'skip':g.picked===q.a):null;let fb='';
+  if(done){
+    if(res==='skip')fb=`<div class="fb bad">${t.skipped}</div>`;
+    else fb=`<div class="thumb ${res?'up':'down'}"><span class="ic" role="img" aria-label="${res?t.thumbUp:t.thumbDown}">${res?'👍':'👎'}</span><span>${g.picked===-1?t.timeup+' · ':''}${res?t.thumbUp:t.thumbDown}</span></div>${!res?`<div class="fb ok">${t.ans}: ${esc(pick(q.o[q.a]))}</div>`:''}`;
+  }else if(g.sel!=null){fb=`<div class="confirm"><span>${t.confirmQ} <b>${'ABCD'[g.sel]}</b></span><span class="l"><button class="btn ghost" data-act="change">${t.change}</button><button class="btn gold" data-act="confirm" id="cf">✔ ${t.confirm}</button></span></div>`}
+  app.innerHTML=`<div class="card">
+   <div class="top"><span>${t.q} ${g.i+1} ${t.of} ${g.qs.length}</span><span>${t.streak}: ${g.streak}</span><span class="pts">${t.score}: ${g.score}</span></div>
+   <div class="bar"><i style="width:${(g.i+(done?1:0))/g.qs.length*100}%"></i></div>
+   ${g.time?`<div class="bar time${g.left<=5?' low':''}" id="tb"><i style="width:${g.left/g.time*100}%"></i></div><div class="small" id="tl" style="text-align:end">${g.left}${t.sec}</div>`:''}
+   <p class="small" style="margin:10px 0 0">${t.lv[q.l]||''}${q.book?' · 📖 '+esc(ref(q)):''}</p>
+   <h2 class="qtext">${show(q.q)}</h2>
+   <div class="opts">${q.o.map((o,i)=>{let c='';if(done){if(i===g.picked)c=res?'ok':'bad';else if(i===q.a)c='ok'}else if(g.hidden.includes(i))c='gone';else if(i===g.sel)c='sel';return`<button class="opt ${c}" data-opt="${i}" ${done||c==='gone'?'disabled':''} aria-pressed="${i===g.sel}"><b data-k="${'ABCD'[i]}">${'ABCD'[i]}</b><span>${show(o)}</span></button>`}).join('')}</div>
+   ${fb}
+   <div class="foot"><div class="l">${done?`<button class="btn ghost" data-act="quit">${t.quit}</button>`:`<button class="btn ghost" data-act="ff" ${g.ff?'':'disabled'}>${t.ff}</button><button class="btn ghost" data-act="skip" ${g.skip?'':'disabled'}>${t.skip}</button>`}</div>
+   ${done?`<button class="btn" data-act="next" id="nx">${last?t.results:t.next} →</button>`:`<span class="small">${t.keys}</span>`}</div></div>`;
+  if(done)document.getElementById('nx').focus();else if(g.sel!=null)document.getElementById('cf').focus();
+}
+function record(p){const g=st.game,q=g.qs[g.i];let ms=g.qStart?Date.now()-g.qStart:0;if(p===-1&&g.time)ms=g.time*1000;if(g.time)ms=Math.min(ms,g.time*1000);g.tms+=ms;g.log.push({q,p,ms})}
+function answer(i){
+  const g=st.game;if(g.picked!==null)return;stop();const q=g.qs[g.i];g.picked=i;
+  if(i===q.a){g.streak++;g.best=Math.max(g.best,g.streak);g.score+=(PTS[q.l]||10)+(g.time?Math.round(g.left/g.time*5):0)}else g.streak=0;
+  record(i);render();
+}
+function advance(){const g=st.game;if(g.i<g.qs.length-1){g.i++;nextQ()}else{g.fin=true;stop();st.view='res';render()}}
+function resV(){
+  const t=ui(),g=st.game,ok=g.log.filter(l=>l.p===l.q.a).length,pct=g.qs.length?Math.round(ok/g.qs.length*100):0;
+  app.innerHTML=`<div class="card" style="text-align:center">
+   <h2 style="font-size:clamp(30px,6vw,44px)">${pct>=80?t.m1:pct>=50?t.m2:t.m3}</h2>
+   <div class="score" style="margin-top:12px">${g.score}</div><div class="small">${t.pts}</div>
+   <div class="stats"><div><strong>${ok}/${g.qs.length}</strong>${t.correct}</div><div><strong>${pct}%</strong>&nbsp;</div><div><strong>${g.best}</strong>${t.bstreak}</div><div><strong>${fmtT(g.tms)}</strong>${t.ttotal}</div><div><strong>${fmtT(g.log.length?g.tms/g.log.length:0)}</strong>${t.tavg}</div></div>
+   <div class="foot" style="justify-content:center"><button class="btn gold" data-act="again">${t.again}</button><button class="btn ghost" data-act="solo">${t.back}</button></div></div>
+   <div class="card"><h3>${t.review}</h3><ol class="rev">${g.log.map(l=>{const r=l.p===l.q.a;return`<li><strong>${show(l.q.q)}</strong><div class="${r?'c':'y'}">${t.yours}: ${l.p===-2?t.skipped:l.p===-1?t.noans:esc(pick(l.q.o[l.p]))} ${r?'✓':'✗'} <span class="small">· ${t.took}: ${fmtT(l.ms)}</span></div>${r?'':`<div class="c">${t.ans}: ${esc(pick(l.q.o[l.q.a]))}</div>`}</li>`}).join('')}</ol></div>`;
+}
+function soloV(){
+  const t=ui();
+  app.innerHTML=`<div class="card"><h2 style="font-size:30px;margin-bottom:18px">${t.practice}</h2>${filtersHTML(st.f)}<p class="msg err" id="smsg"></p>
+  <div class="foot"><span class="small">${t.keys}</span><span class="l">${st.me?'':`<button class="btn ghost" data-act="tologin">${t.back}</button>`}<button class="btn gold" data-act="solostart">${t.start} →</button></span></div></div>`;
+}
+function soloStart(){
+  const p=pool(Object.assign({},st.f,{src:'all'}));if(!p.length){document.getElementById('smsg').textContent=ui().none;return}
+  const qs=shuffle(p).slice(0,st.f.n).map(q=>{const ord=shuffle([0,1,2,3]);return{id:q.id,l:q.l,book:q.book,ch:q.ch,vs:q.vs,q:q.q,o:ord.map(i=>q.o[i]),a:ord.indexOf(q.a)}});
+  st.game=newGame(qs,st.f.time);st.view='play';nextQ();
+}
+
+/* ---------- quiz master ---------- */
+async function loadBank(){try{const j=await api('bank.list');st.bank=(j.items||[]).map(q=>Object.assign(cleanQ(q),{id:q.id}))}catch(e){if(e.status===401)return sessionLost(e)}if(st.view==='master'&&!typing())render()}
+async function loadMasters(){try{const j=await api('masters.list');st.masters=j.masters||[]}catch(e){st.masters=[]}}
+function mastersV(mv){
+  const t=ui(),list=(st.masters||[]).slice().sort((a,b)=>a.id.localeCompare(b.id));
+  mv.innerHTML=`<form class="card" id="amf"><h2 style="font-size:28px;margin-bottom:6px">${t.addMaster}</h2><p class="small" style="margin-top:0">${t.editNote} ${t.pwHint}</p>
+   <div class="mrow"><input type="text" id="am1" placeholder="${t.newId}" aria-label="${t.newId}" autocomplete="off" required><input type="password" id="am2" placeholder="${t.pw}" aria-label="${t.pw}" autocomplete="new-password" minlength="6" required><button class="btn" type="submit">${t.addMaster}</button></div>
+   <p class="msg" id="ammsg">${esc(st.msg)}</p></form>
+  <div class="card"><h3 style="margin-bottom:8px">${t.mtabs.replace('👥 ','')} (${list.length})</h3>
+   ${list.length?`<ul class="mine">${list.map(m=>`<li><span><strong>★ ${esc(m.id)}</strong><br><span class="small">${t.created}: ${esc(new Date(m.at||0).toLocaleDateString())}</span></span>
+    <span class="mrow" style="flex:none"><input type="password" placeholder="${t.reset}" aria-label="${t.reset} ${esc(m.id)}" data-rp="${esc(m.id)}" minlength="6" style="max-width:180px" autocomplete="new-password"><button class="btn ghost" data-act="resetm" data-id="${esc(m.id)}">${t.reset}</button><button class="btn ghost" data-act="rmm" data-id="${esc(m.id)}">${t.remove}</button></span></li>`).join('')}</ul>`:`<p class="small">${t.noMasters}</p>`}</div>`;
+  st.msg='';
+}
+function masterV(){
+  const t=ui(),L=st.live||{status:'idle'},S=L.status;
+  app.innerHTML=`<div class="tabs"><button data-mtab="control" aria-pressed="${st.mtab==='control'}">${t.control}</button><button data-mtab="bank" aria-pressed="${st.mtab==='bank'}">${t.bank} (${st.bank.length})</button>${st.me.role==='sa'?`<button data-mtab="masters" aria-pressed="${st.mtab==='masters'}">${t.mtabs}</button>`:''}</div><div id="mv"></div>`;
+  const mv=document.getElementById('mv');
+  if(st.mtab==='masters'&&st.me.role==='sa')return mastersV(mv);
+  if(st.mtab==='bank')return bankV(mv);
+  if(S==='running'){mv.innerHTML=`<div class="card"><div class="top"><div><span class="pill live">${t.live}</span>${infoHTML(L)}<p class="small" style="margin:4px 0 0">${esc(L.title||'')}</p></div><button class="btn red" data-act="end">${t.endLive}</button></div><p class="small" id="lc"></p><div id="lb"></div></div>`;return liveBoard()}
+  mv.innerHTML=`${S==='ended'?`<div class="card"><div class="top"><h3>${t.board} · ${esc(L.name||L.title||'')}</h3>${L.published?`<span class="pill">✅ ${t.pubDone}</span>`:''}</div>
+     ${L.published?'':`<p class="small" style="color:var(--gold)">🔒 ${t.notPub}</p>`}<div id="lb"></div>
+     <div class="foot">${L.published?`<button class="btn ghost" data-act="unpub">${t.unpub}</button>`:`<span></span><button class="btn gold" data-act="publish">✅ ${t.publish}</button>`}</div></div>`:''}
+   ${S==='scheduled'?`<div class="card" style="text-align:center"><span class="pill">${L.startAt?t.scheduledFor:t.announced}</span>${infoHTML(L,true)}<p class="cd" id="cd"></p>
+     ${L.total?`<p class="small">${L.total} ${t.num} · ${esc(L.title||'')}</p>`:''}<details class="rs" ${st.rsOpen?'open':''}><summary>🕒 ${t.changeT}</summary><div class="row2" style="margin-top:8px"><label>${t.date}<input type="date" id="rsd" value="${esc(L.date||'')}"></label><label>${t.stime}<input type="time" id="rst" value="${esc(L.time||'')}"></label></div>
+      <div class="chips" style="justify-content:center;margin-top:10px">${[-5,-1,1,5,10].map(m=>`<button data-shift="${m}">${m<0?t.minus+(-m):t.plus+m} ${t.min}</button>`).join('')}<button class="btn" data-act="resched">${t.updT}</button></div><p class="msg" id="rsm"></p></details>
+     <div class="foot" style="justify-content:center">${L.total?`<button class="btn gold" data-act="startnow">▶ ${t.startNow}</button>`:''}<button class="btn ghost" data-act="cancels">✕ ${t.cancelS}</button></div></div>`:''}
+   <div class="card"><h2 style="font-size:30px;margin-bottom:6px">${t.setup}</h2>
+   <h3 style="font-size:20px;margin:14px 0 10px">${t.details}</h3>
+   <div class="field"><label for="in_name">${t.qname} *</label><input type="text" id="in_name" data-info="name" maxlength="80" placeholder="${t.namePh}" value="${esc(st.info.name)}"></div>
+   <div class="field"><label for="in_venue">${t.venue}</label><input type="text" id="in_venue" data-info="venue" maxlength="80" placeholder="${t.venuePh}" value="${esc(st.info.venue)}"></div>
+   <div class="row2 field"><label>${t.date}<input type="date" data-info="date" value="${esc(st.info.date)}"></label><label>${t.stime}<input type="time" data-info="time" value="${esc(st.info.time)}"></label></div>
+   <div class="field"><span class="lab">${t.quick}</span><div class="chips">${[1,2,5,10,15,30].map(m=>`<button data-quick="${m}">${t.inMin} ${m} ${t.min}</button>`).join('')}</div></div>
+   ${filtersHTML(st.f,true)}<p class="msg err" id="smsg"></p>
+   <div class="foot"><span class="small" id="lc"></span><span class="l"><button class="btn ghost" data-mtab="bank">➕ ${t.enterBtn}</button><button class="btn ghost" data-act="announce">📣 ${t.announce}</button><button class="btn" data-act="schedule">⏰ ${t.schedule}</button><button class="btn gold" data-act="golive">${t.startLive} →</button></span></div></div>
+   ${st.me.role==='sa'?`<details class="card"><summary>${t.chpw}</summary><form id="cpf"><div class="row2"><input type="text" id="ni" placeholder="${t.uid}" value="${esc(st.me.id)}" autocomplete="username"><input type="password" id="np" placeholder="${t.pw}" minlength="6" autocomplete="new-password"></div><p class="msg" id="cpm"></p><button class="btn ghost" type="submit">${t.save}</button></form></details>`:''}`;
+  liveBoard();if(S==='scheduled'){tickCd();if(!cdT)cdT=setInterval(tickCd,1000)}
+}
+function liveBoard(){
+  const t=ui(),lb=document.getElementById('lb'),lc=document.getElementById('lc'),L=st.live||{},run=st.players||[];
+  if(lc)lc.textContent=L.status==='running'?`${run.length}/${MAX} ${t.joined} · ${run.filter(p=>p.done).length} ${t.done} · ${st.lobby||0} ${t.inLobby}`:`${st.lobby||0} ${t.inLobby}`;
+  if(lb)lb.innerHTML=run.length?boardHTML(run):`<p class="small">–</p>`;
+}
+const infoDoc=()=>({name:st.info.name.trim(),venue:st.info.venue.trim(),date:st.info.date,time:st.info.time});
+function needName(){if(st.info.name.trim())return false;const m=document.getElementById('smsg');if(m)m.textContent=ui().needName;const n=document.getElementById('in_name');n&&n.focus();return true}
+async function mAct(action,data,msgId){try{await api(action,data);await poll();render()}catch(e){if(e.status===401)return sessionLost(e);const m=document.getElementById(msgId||'smsg');if(m){m.className='msg err';m.textContent=errText(e)}}}
+async function goLive(sched){
+  if(needName())return;const t=ui();
+  let startAt=0;
+  if(sched){const d=new Date(st.info.date+'T'+(st.info.time||'00:00'));if(!st.info.date||!st.info.time||isNaN(d)||+d<=Date.now()){document.getElementById('smsg').textContent=t.needTime;return}startAt=+d+(st.skew||0)}
+  const p=pool(st.f);if(!p.length){document.getElementById('smsg').textContent=t.none;return}
+  const qs=shuffle(p).slice(0,st.f.n).map(q=>({id:q.id,c:q.c,l:q.l,g:q.g,q:q.q,o:q.o,a:q.a,book:q.book||'',ch:q.ch||0,vs:q.vs||'',les:q.les||''}));
+  const f=st.f,title=[catName(f.cat),f.books.length?f.books.map(bookName).join(', ')+(f.books.length===1&&(f.c1||f.c2)?' '+(f.c1||1)+'–'+(f.c2||''):''):'',f.les.map(lesName).join(', '),f.lvl?t.lv[f.lvl]:'',f.age!=='a'?t.ag[f.age]:''].filter(Boolean).join(' · ');
+  await mAct('quiz.start',Object.assign({qs,qsec:f.time,title,schedule:!!sched,startAt},infoDoc()));
+}
+function bankV(mv){
+  const t=ui(),opts=CATS.filter(c=>c[0]!=='mix');
+  mv.innerHTML=`<div class="card"><h2 style="font-size:28px;margin-bottom:12px">${st.editId?t.editing:t.add}</h2>
+  <form id="qf"><div class="row2"><div class="field"><label for="fc">${t.cat}</label><select id="fc">${opts.map(c=>`<option value="${c[0]}">${esc(catName(c[0]))}</option>`).join('')}</select></div>
+   <div class="field"><label for="fl">${t.level}</label><select id="fl">${[1,2,3].map(i=>`<option value="${i}">${t.lv[i]}</option>`).join('')}</select></div></div>
+   <div class="field"><span class="lab">${t.age}</span><div class="chips">${['k','y','s'].map(a=>`<label style="display:flex;gap:6px;align-items:center;min-height:44px"><input type="checkbox" class="fa" value="${a}" checked> ${t.ag[a]}</label>`).join('')}</div></div>
+   <div class="row2" id="bibf"><div class="field"><label for="fb">${t.book}</label><input type="text" id="fb" list="bl"><datalist id="bl">${BOOKS.map(b=>`<option value="${b[0]}">${b[1]}</option>`).join('')}</datalist></div>
+   <div class="row2"><div class="field"><label for="fch">${t.chap}</label><input type="number" id="fch" min="0"></div><div class="field"><label for="fvs">${t.verse}</label><input type="text" id="fvs" inputmode="numeric" maxlength="12" placeholder="14"></div></div></div><p class="small" id="bibn">${t.bibleSrc}</p>
+   <div class="field" id="bibl"><label for="fle">${t.lesson}</label><input type="text" id="fle" list="ll"><datalist id="ll">${LESSONS.map(l=>`<option value="${l[0]}">${l[1]}</option>`).join('')}</datalist></div>
+   <div class="row2"><div class="field"><label for="qen">${t.qen}</label><input type="text" id="qen"></div><div class="field"><label for="qml">${t.qml}</label><input type="text" id="qml" lang="ml"></div></div>
+   ${[0,1,2,3].map(i=>`<div class="orow"><label><input type="radio" name="ca" value="${i}" ${i?'':'checked'}> ${t.opt} ${'ABCD'[i]} — ${t.mark}</label><div class="row2"><input type="text" id="oe${i}" placeholder="English" aria-label="${t.opt} ${'ABCD'[i]} English"><input type="text" id="om${i}" placeholder="മലയാളം" lang="ml" aria-label="${t.opt} ${'ABCD'[i]} മലയാളം"></div></div>`).join('')}
+   <p class="msg" id="fmsg">${esc(st.msg)}</p><div class="l" style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" type="submit">${t.save}</button>${st.editId?`<button class="btn ghost" type="button" data-act="canceledit">${t.cancel}</button>`:''}</div></form></div>
+  <div class="card"><h3 style="margin-bottom:6px">${t.bulk}</h3><p class="small" style="margin-top:0">${t.bulkHint}</p>
+   <p class="small" style="margin:0 0 8px"><code>Who built the ark? | പെട്ടകം ഉണ്ടാക്കിയത് ആര്? | Moses / മോശെ | Noah / നോഹ | Abraham / അബ്രാഹാം | David / ദാവീദ് | B | bible | 1 | k | Genesis | 6 | Creation &amp; the Flood | 14</code></p>
+   <textarea id="bulk" rows="7" lang="ml"></textarea><div class="foot" style="justify-content:flex-start"><button class="btn" data-act="bulk">${t.bulkBtn}</button><span class="msg" id="bmsg"></span></div></div>
+  <div class="card"><h3 style="margin-bottom:8px">${t.custom} (${st.bank.length})</h3>
+   ${st.bank.length?`<ul class="mine">${st.bank.map(q=>`<li><span>${show(q.q)}<br><span class="small">${esc(catName(q.c))}${q.book?' · '+esc(ref(q)):''} · ${t.lv[q.l]||''}</span></span><span style="display:flex;gap:6px;flex:none"><button class="btn ghost" data-edit="${esc(q.id)}">${t.edit}</button><button class="btn ghost" data-del="${esc(q.id)}">${t.del}</button></span></li>`).join('')}</ul>`:`<p class="small">${t.nobank}</p>`}
+   <details><summary>${t.exp}</summary><textarea id="io" rows="6">${esc(JSON.stringify(st.bank.map(({id,...r})=>r)))}</textarea><div class="foot" style="justify-content:flex-start"><button class="btn ghost" data-act="copy">${t.copy}</button><button class="btn ghost" data-act="imp">${t.imp}</button><span class="msg" id="imsg"></span></div></details></div>`;
+  st.msg='';
+  const fc=document.getElementById('fc'),tog=()=>{const b=fc.value==='bible';document.getElementById('bibf').hidden=!b;document.getElementById('bibl').hidden=!b;document.getElementById('bibn').hidden=!b};fc.onchange=tog;
+  const q=st.editId&&st.bank.find(x=>x.id===st.editId);
+  if(q){const set=(id,v)=>{document.getElementById(id).value=v??''};set('fc',q.c);set('fl',q.l);set('fb',q.book);set('fch',q.ch||'');set('fvs',q.vs);set('fle',q.les);set('qen',q.q.en);set('qml',q.q.ml===q.q.en?'':q.q.ml);
+    q.o.forEach((o,i)=>{set('oe'+i,o.en);set('om'+i,o.ml===o.en?'':o.ml)});document.querySelectorAll('input[name=ca]')[q.a].checked=true;document.querySelectorAll('.fa').forEach(x=>x.checked=q.g.includes(x.value));document.getElementById('qen').focus()}
+  tog();
+}
+const cleanQ=q=>({c:String(q.c||'gk'),l:[1,2,3].includes(+q.l)?+q.l:1,g:String(q.g||'kys').replace(/[^kys]/g,'')||'kys',q:bi(q.q),o:(q.o||[]).slice(0,4).map(bi),a:+q.a,book:String(q.book||''),ch:+q.ch||0,les:String(q.les||''),vs:String(q.vs||'').replace(/[^0-9:–-]/g,'').slice(0,12)});
+function parseBulk(text){
+  const v=id=>{const e=document.getElementById(id);return e?e.value.trim():''};
+  const defC=v('fc')||'gk',defL=v('fl')||'1',defG=[...document.querySelectorAll('.fa:checked')].map(x=>x.value).join('')||'kys';
+  const two=x=>{const p=String(x||'').split(/\s+\/\s+/);return p.length>1?{en:p[0].trim(),ml:p.slice(1).join(' / ').trim()}:{en:x.trim(),ml:x.trim()}};
+  const items=[],bad=[];
+  text.split(/\r?\n/).forEach((line,n)=>{if(!line.trim())return;
+    const p=(line.includes('\t')?line.split('\t'):line.split('|')).map(x=>x.trim());
+    const qen=p[0]||'',qml=p[1]||'',o=p.slice(2,6),a='ABCD'.indexOf((p[6]||'').toUpperCase().charAt(0));
+    if(!(qen||qml)||o.length<4||o.some(x=>!x)||a<0){bad.push(n+1);return}
+    const c=CATS.some(x=>x[0]===(p[7]||'').toLowerCase()&&x[0]!=='mix')?p[7].toLowerCase():defC;
+    items.push(cleanQ({c,l:p[8]||defL,g:(p[9]||defG).toLowerCase(),q:{en:qen||qml,ml:qml||qen},o:o.map(two),a,book:p[10]||'',ch:p[11]||0,les:p[12]||'',vs:p[13]||''}));
+  });
+  return{items,bad};
+}
+async function saveQ(e){
+  e.preventDefault();const t=ui(),v=id=>document.getElementById(id).value.trim(),m=document.getElementById('fmsg');
+  const q={en:v('qen'),ml:v('qml')},o=[0,1,2,3].map(i=>({en:v('oe'+i),ml:v('om'+i)})),full=l=>q[l]&&o.every(x=>x[l]);
+  if(!full('en')&&!full('ml')){m.className='msg err';m.textContent=t.need;return}
+  const fill=x=>({en:x.en||x.ml,ml:x.ml||x.en});
+  const c=v('fc'),doc=cleanQ({c,l:v('fl'),g:[...document.querySelectorAll('.fa:checked')].map(x=>x.value).join(''),q:fill(q),o:o.map(fill),a:+document.querySelector('input[name=ca]:checked').value,book:c==='bible'?v('fb'):'',ch:c==='bible'?v('fch'):0,vs:c==='bible'?v('fvs'):'',les:c==='bible'?v('fle'):''});
+  if(st.editId)doc.id=st.editId;
+  try{const was=st.editId;await api('bank.save',{q:doc});st.editId=null;st.msg=was?t.updatedQ:t.saved;await loadBank();render()}catch(err){if(err.status===401)return sessionLost(err);m.className='msg err';m.textContent=errText(err)}
+}
+
+/* ---------- events ---------- */
+function render(){drawTop();({login,wait:waitV,play:playV,res:resV,lplay:lplayV,lres:lresV,master:masterV,solo:soloV,full:()=>{}})[st.view]()}
+document.addEventListener('click',async e=>{
+  const b=e.target.closest('button');if(!b)return;const d=b.dataset,t=ui();
+  if(d.lang){st.lang=d.lang;ls.set('qz-lang',st.lang);return render()}
+  if(d.f){setF(d.f,d.v);return render()}
+  if(d.shift){const fd=document.getElementById('rsd'),ft=document.getElementById('rst');let base=fd&&ft&&fd.value&&ft.value?new Date(fd.value+'T'+ft.value).getTime():NaN;if(isNaN(base))base=st.live&&st.live.startAt?st.live.startAt:Date.now();
+    const x=new Date(Math.max(base+ +d.shift*60000,Math.ceil(Date.now()/60000)*60000+60000)),p=n=>String(n).padStart(2,'0');if(fd)fd.value=x.getFullYear()+'-'+p(x.getMonth()+1)+'-'+p(x.getDate());if(ft)ft.value=p(x.getHours())+':'+p(x.getMinutes());st.rsOpen=true;return}
+  if(d.quick){const x=new Date(Math.ceil((Date.now()+ +d.quick*60000)/60000)*60000),p=n=>String(n).padStart(2,'0');st.info.date=x.getFullYear()+'-'+p(x.getMonth()+1)+'-'+p(x.getDate());st.info.time=p(x.getHours())+':'+p(x.getMinutes());ls.set('qz-info',st.info);return render()}
+  if(d.mtab){st.mtab=d.mtab;if(d.mtab==='masters')await loadMasters();if(d.mtab==='bank')loadBank();return render()}
+  if(d.opt){const g=st.game;if(!g||g.picked!==null)return;g.sel=+d.opt;return render()}
+  if(d.lopt){if(!lg||lg.picked!==null)return;lg.sel=+d.lopt;return render()}
+  if(d.edit){st.editId=d.edit;render();window.scrollTo(0,0);return}
+  if(d.del){if(d.del===st.editId)st.editId=null;try{await api('bank.delete',{id:d.del});await loadBank()}catch(err){if(err.status===401)sessionLost(err)}return}
+  const a=d.act;
+  if(a==='rmm'){try{await api('masters.remove',{mid:d.id});st.msg=t.mRemoved}catch(err){st.msg=errText(err)}await loadMasters();return render()}
+  if(a==='resetm'){const inp=document.querySelector('[data-rp="'+CSS.escape(d.id)+'"]'),p=inp?inp.value:'';if(p.length<6){inp&&inp.focus();return}
+    try{await api('masters.reset',{mid:d.id,pw:p});st.msg=t.mReset}catch(err){st.msg=errText(err)}return render()}
+  if(a==='canceledit'){st.editId=null;return render()}
+  if(a==='bulk'){const m=document.getElementById('bmsg'),ta=document.getElementById('bulk'),r=parseBulk(ta.value);b.disabled=true;
+    try{const j=r.items.length?await api('bank.import',{items:r.items}):{added:0};m.className=r.bad.length?'msg err':'msg';m.textContent=j.added+' '+t.bulkOk+(r.bad.length?' '+t.bulkErr+' '+r.bad.join(', '):'');if(j.added&&!r.bad.length)ta.value='';st.busy=true;await loadBank();st.busy=false}
+    catch(err){m.className='msg err';m.textContent=errText(err)}b.disabled=false;return}
+  if(a==='mlogin'){st.showM=!st.showM;return render()}
+  if(a==='confirm'){const g=st.game;if(g&&g.sel!=null)answer(g.sel);return}
+  if(a==='lconfirm'){if(lg&&lg.sel!=null)liveAnswer(lg.sel);return}
+  if(a==='change'){if(st.view==='lplay'&&lg){lg.sel=null}else if(st.game){st.game.sel=null}return render()}
+  if(a==='lskip'){return liveAnswer(-2)}
+  if(a==='lnext'){if(lg&&lg.last){lg={done:true,runId:st.live.runId};st.view='lres';render();poll();return}return loadNext()}
+  if(a==='tologin'){st.view='login';return render()}
+  if(a==='logout'){stop();lstop();if(st.mtok)api('logout').catch(()=>{});st.me=null;st.mtok=null;st.p=null;['qz-me','qz-mtok','qz-p'].forEach(k=>ls.set(k,null));st.game=null;lg=null;st.view='login';render()}
+  else if(a==='solo'){stop();st.game=null;st.view='solo';render()}
+  else if(a==='solostart'||a==='again'){if(a==='again'){st.view='solo';render()}soloStart()}
+  else if(a==='quit'){stop();st.view='solo';render()}
+  else if(a==='next')advance();
+  else if(a==='ff'){const g=st.game,q=g.qs[g.i];if(!g.ff)return;g.hidden=shuffle([0,1,2,3].filter(i=>i!==q.a)).slice(0,2);g.ff=false;render()}
+  else if(a==='skip'){const g=st.game;if(!g.skip)return;stop();g.skip=false;g.streak=0;g.picked=-2;record(-2);advance()}
+  else if(a==='golive'||a==='schedule'){b.disabled=true;await goLive(a==='schedule');b.disabled=false}
+  else if(a==='announce'){if(needName())return;b.disabled=true;await mAct('quiz.announce',infoDoc());b.disabled=false}
+  else if(a==='startnow'){b.disabled=true;await mAct('quiz.startNow')}
+  else if(a==='cancels'){b.disabled=true;await mAct('quiz.cancel')}
+  else if(a==='resched'){const dv=document.getElementById('rsd').value,tv=document.getElementById('rst').value,m=document.getElementById('rsm'),dt=new Date(dv+'T'+(tv||'00:00'));
+    if(!dv||!tv||isNaN(dt)||+dt<=Date.now()){m.className='msg err';m.textContent=t.needTime;return}
+    st.rsOpen=false;st.info.date=dv;st.info.time=tv;ls.set('qz-info',st.info);b.disabled=true;await mAct('quiz.resched',{date:dv,time:tv,startAt:+dt+(st.skew||0)},'rsm')}
+  else if(a==='end'){b.disabled=true;await mAct('quiz.end')}
+  else if(a==='publish'){b.disabled=true;await mAct('quiz.publish')}
+  else if(a==='unpub'){b.disabled=true;await mAct('quiz.unpublish')}
+  else if(a==='copy'){const ta=document.getElementById('io');navigator.clipboard?.writeText(ta.value).then(()=>{document.getElementById('imsg').textContent=t.copied}).catch(()=>ta.select())}
+  else if(a==='imp'){const m=document.getElementById('imsg');try{const arr=JSON.parse(document.getElementById('io').value);if(!Array.isArray(arr)||!arr.every(q=>q&&q.q&&Array.isArray(q.o)&&q.o.length===4&&q.a>=0&&q.a<4))throw 0;
+    const j=await api('bank.import',{items:arr.map(cleanQ)});m.className='msg';m.textContent=j.added+' · '+t.impok;await loadBank()}catch(err){m.className='msg err';m.textContent=err&&err.status?errText(err):t.imperr}}
+});
+document.addEventListener('input',e=>{const k=e.target.dataset&&e.target.dataset.info;if(k){st.info[k]=e.target.value;ls.set('qz-info',st.info)}});
+document.addEventListener('change',e=>{if(e.target.id==='tcustom'){const v=Math.round(+e.target.value);if(v>=5&&v<=600){st.f.time=v;render()}return}if(e.target.id==='c1'||e.target.id==='c2'){st.f[e.target.id]=e.target.value;const m=document.getElementById('mcount');if(m)m.textContent=pool(st.f).length+' '+ui().match}});
+document.addEventListener('submit',async e=>{
+  e.preventDefault();const id=e.target.id,v=x=>{const el=document.getElementById(x);return el?el.value.trim():''},t=ui();
+  if(id==='pf'){const n=v('pn');if(n)joinAs(n)}
+  else if(id==='mf'){const i=v('mi'),p=document.getElementById('mp').value;if(i&&p.length>=6)masterLogin(i,p,v('mc'));else{const m=document.getElementById('mmsg');if(m)m.textContent=t.pwHint}}
+  else if(id==='qf')saveQ(e);
+  else if(id==='amf'){const i=v('am1'),p=document.getElementById('am2').value;if(!i||p.length<6){const m=document.getElementById('ammsg');m.className='msg err';m.textContent=t.pwHint;return}
+    try{await api('masters.add',{mid:i,pw:p});st.msg=t.mAdded}catch(err){st.msg=errText(err)}await loadMasters();render()}
+  else if(id==='cpf'){const i=v('ni'),p=document.getElementById('np').value,m=document.getElementById('cpm');if(!i||p.length<6){m.className='msg err';m.textContent=t.pwHint;return}
+    try{const j=await api('cred.change',{id:i,pw:p});st.mtok=j.token;ls.set('qz-mtok',j.token);st.me={role:'sa',id:j.id};ls.set('qz-me',st.me);m.className='msg';m.textContent=t.updated;drawTop()}catch(err){m.className='msg err';m.textContent=errText(err)}}
+});
+document.addEventListener('keydown',e=>{
+  if(/input|textarea|select/i.test(e.target.tagName))return;
+  const k={'1':0,'2':1,'3':2,'4':3}[e.key],onBtn=e.target.closest&&e.target.closest('button');
+  if(st.view==='play'){const g=st.game;
+    if(k!==undefined&&g.picked===null&&!g.hidden.includes(k)){g.sel=k;render()}
+    else if(e.key==='Enter'&&g.picked===null&&g.sel!=null&&!onBtn){e.preventDefault();answer(g.sel)}}
+  else if(st.view==='lplay'&&lg){
+    if(k!==undefined&&lg.picked===null){lg.sel=k;render()}
+    else if(e.key==='Enter'&&lg.picked===null&&lg.sel!=null&&!onBtn){e.preventDefault();liveAnswer(lg.sel)}}
+});
+
+/* ---------- start-up ---------- */
+(async()=>{
+  st.p=ls.get('qz-p',null);st.mtok=ls.get('qz-mtok',null);
+  const me=st.me;
+  if(me&&me.role!=='p'&&st.mtok){
+    try{const j=await api('me');st.me={role:j.role,id:j.id};st.view='master';loadBank()}catch(e){st.me=null;st.mtok=null;ls.set('qz-me',null);ls.set('qz-mtok',null);st.view='login'}
+  }else if(me&&me.role==='p'&&st.p){
+    try{const j=await api('join',{name:me.name});st.p={pid:j.pid,tok:j.tok};ls.set('qz-p',st.p);st.view='wait'}catch(e){st.view='login'}
+  }else{st.me=null;st.view='login'}
+  render();startPolling();
+})();
+
+}
+</script>
+</body>
+</html>
